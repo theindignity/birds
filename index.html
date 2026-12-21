@@ -1,0 +1,2801 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#fbf3e1">
+  <meta name="description" content="A cozy puzzle game about combinatory logic, told with birds.">
+  <title>For the Birds</title>
+  <script>
+    // Pick the theme before first paint, so there is no flash of the wrong one.
+    (function () {
+      var t = "auto";
+      try { t = (JSON.parse(localStorage.getItem("for-the-birds.v1") || "{}").settings || {}).theme || "auto"; } catch (e) {}
+      if (t === "auto") t = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+      document.documentElement.dataset.theme = t;
+      // iOS Safari zooms into text fields on focus; maximum-scale stops that, and iOS
+      // still allows pinch-zoom. Applied to iOS only: elsewhere it would block pinch-zoom.
+      if (/iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1))
+        document.querySelector('meta[name="viewport"]').content += ", maximum-scale=1";
+    })();
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&family=JetBrains+Mono:wght@400;600;700&family=Nunito:wght@400;600;700;800&display=swap">
+  <style>
+/* For the Birds — retro pastel arcade: cream, indigo, amber, slate. */
+:root {
+  --cream: #fbf3e1;
+  --cream-2: #f3e6c8;
+  --cream-3: #ead9b4;
+  --paper: #fffbf2;
+  --code-bg: #fffdf8;
+  --out-bg: #eceaf4;
+  --indigo: #3e3a8f;
+  --indigo-deep: #2a275f;
+  --indigo-soft: #8f8bd8;
+  --amber: #f2b23e;
+  --amber-soft: #fbe3a8;
+  --amber-deep: #c9861b;
+  --slate: #5c6675;
+  --slate-2: #8a93a3;
+  --slate-soft: #b7bdc8;
+  --ok: #3e9e6a;
+  --bad: #d0534f;
+
+  --f-dist: #7353d0;
+  --f-cancel: #3f74c9;
+  --f-ident: #687284;
+  --f-comp: #23897f;
+  --f-perm: #c27a0e;
+  --f-dup: #d0507a;
+  --f-sage: #8f7a12;
+
+  /* roles (light): one indigo plays ink, line and shadow */
+  --ink: #2a275f;
+  --line: #2a275f;
+  --shade: #2a275f;
+  --on-amber: #2a275f;
+  --amber-hi: #f7c25b;
+  --var-c: #3b3864;
+  --dots: rgba(62, 58, 143, .09);
+  --out-line: #dcd9ea;
+  --yes-bg: #d9f0df;
+  --no-bg: #f9e1dc;
+  --danger-bg: #f6d2d0;
+  --locked-bg: #f4efe3;
+  --backdrop: rgba(42, 39, 95, .45);
+  --sprite-bg: var(--cream-2);
+  --sprite-grid: var(--cream-3);
+  --sprite-line: #2a275f;
+  color-scheme: light;
+
+  --mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  --pixel: 'Silkscreen', 'Courier New', monospace;
+  --sans: 'Nunito', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --shadow: 5px 5px 0 var(--shade);
+  --shadow-sm: 3px 3px 0 var(--shade);
+  --radius: 14px;
+  --gutter: 2.4em;
+}
+
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; touch-action: manipulation; }
+body {
+  margin: 0;
+  font-family: var(--sans);
+  color: var(--ink);
+  background-color: var(--cream);
+  background-image: radial-gradient(var(--dots) 1.2px, transparent 1.3px);
+  background-size: 20px 20px;
+  min-height: 100vh;
+  line-height: 1.5;
+}
+body.modal-open { overflow: hidden; }
+button { font: inherit; color: inherit; cursor: pointer; }
+button:disabled { cursor: default; }
+:focus-visible { outline: 3px solid var(--amber); outline-offset: 2px; }
+.muted { color: var(--slate-2); }
+.ok { color: var(--ok); }
+[hidden] { display: none !important; }
+
+/* ---------------------------------------------------------------- header */
+.top {
+  position: sticky; top: 0; z-index: 20;
+  background: var(--cream);
+  border-bottom: 3px solid var(--line);
+  box-shadow: 0 3px 0 var(--amber);
+}
+.top-in {
+  max-width: 1180px; margin: 0 auto; padding: 10px 18px;
+  display: flex; align-items: center; gap: 18px;
+}
+.brand { display: flex; align-items: center; gap: 10px; text-decoration: none; color: var(--indigo); }
+.logo .sprite { width: 40px; height: 40px; display: block; }
+.brand:hover .logo .sprite { animation: bob 1.2s ease-in-out infinite; }
+.brand-text { display: flex; flex-direction: column; line-height: 1; font-family: var(--pixel); font-size: 15px; letter-spacing: .5px; }
+.brand-text b:last-child { color: var(--amber-deep); text-shadow: 1px 1px 0 var(--shade); }
+.nav { display: flex; gap: 6px; margin-left: auto; }
+.nav button {
+  font-family: var(--pixel); font-size: 13px; text-transform: uppercase;
+  padding: 7px 12px; border: 2px solid var(--line); border-radius: 9px;
+  background: var(--paper); box-shadow: 2px 2px 0 var(--shade);
+  transition: transform .06s;
+}
+.nav button:hover { background: var(--amber-soft); }
+.nav button:active { transform: translate(2px, 2px); box-shadow: none; }
+.nav button.on { background: var(--indigo); color: var(--cream); }
+.nav .help-btn { width: 36px; padding: 7px 0; }
+.progress { display: flex; gap: 12px; font-family: var(--pixel); font-size: 13px; color: var(--slate); }
+.progress span { display: flex; align-items: center; gap: 4px; }
+.progress .sprite { width: 22px; height: 22px; }
+.pip-ico { color: var(--amber-deep); font-size: 16px; }
+
+main { max-width: 1180px; margin: 0 auto; padding: 22px 18px 40px; }
+.foot { text-align: center; color: var(--slate-2); font-size: 13px; padding: 0 18px 30px; }
+
+/* ---------------------------------------------------------------- glyphs */
+.code, .ed-hl, .ed-ta { font-family: var(--mono); }
+.g { font-family: var(--mono); font-weight: 700; }
+.f-dist { color: var(--f-dist); } .f-cancel { color: var(--f-cancel); } .f-ident { color: var(--f-ident); }
+.f-comp { color: var(--f-comp); } .f-perm { color: var(--f-perm); } .f-dup { color: var(--f-dup); }
+.f-sage { color: var(--f-sage); } .f-x { color: var(--slate-2); }
+.v { color: var(--var-c); }
+.p { color: var(--slate-2); } .p1 { color: #9a8fd6; } .p2 { color: #d29a3f; }
+.cm { color: var(--slate-2); font-style: italic; }
+.plink { color: var(--indigo); font-weight: 600; text-decoration: underline 1.5px;
+  text-decoration-color: color-mix(in srgb, var(--indigo) 40%, transparent); text-underline-offset: 3px; }
+.plink:hover, .plink:focus-visible { text-decoration-color: currentColor; }
+.guide-sol .plink { font-size: 12px; font-family: var(--pixel); align-self: flex-start; }
+.err { text-decoration: underline wavy var(--bad); text-underline-offset: 3px; color: var(--bad); }
+.eqs { color: var(--slate-2); margin: 0 .15em; }
+.cut { color: var(--slate-2); }
+.hole {
+  display: inline-block; font-family: var(--mono); font-weight: 700; color: var(--amber-deep);
+  border: 2px dashed var(--amber); border-radius: 6px; padding: 0 .25em; line-height: 1.15;
+  background: rgba(242, 178, 62, .12);
+}
+.g.big, .v.big, .hole.big { font-size: 26px; }
+.code .g, .code .v, .code .p { font-size: inherit; }
+/* symbol suffixes: small, sitting on the baseline (digits) or hanging from the cap line (stars) */
+.sub, .sup { font-size: .68em; }
+.sup { position: relative; top: -.34em; }
+/* in the editor each must still fill one full cell, to stay in step with the textarea above it */
+.ed-hl .sub, .ed-hl .sup { display: inline-block; width: calc(1ch / .68); }
+
+/* ---------------------------------------------------------------- banner */
+.banner {
+  display: grid; grid-template-columns: 1fr auto; gap: 6px 20px; align-items: end;
+  margin-bottom: 26px;
+}
+.banner-l { max-width: 720px; }
+.kicker { font-family: var(--pixel); font-size: 12px; text-transform: uppercase; color: var(--amber-deep); letter-spacing: .5px; }
+.banner h2 { font-family: var(--pixel); font-size: clamp(24px, 4vw, 34px); margin: 0 0 4px; color: var(--indigo); line-height: 1.1;
+  text-shadow: 2px 2px 0 var(--amber-soft); }
+.banner p { margin: 0; color: var(--slate); max-width: 64ch; }
+.banner-meta { grid-column: 1 / -1; font-size: 13px; color: var(--slate-2); font-family: var(--pixel); }
+.pips { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; max-width: 380px; }
+.pip {
+  min-width: 34px; height: 34px; padding: 0 5px; font-family: var(--mono); font-weight: 700; font-size: 14px;
+  border: 2px solid var(--line); border-radius: 8px; background: var(--paper); color: var(--slate-2);
+  box-shadow: 2px 2px 0 var(--shade);
+}
+.pip:hover { background: var(--amber-soft); }
+.pip.done { background: var(--amber); color: var(--on-amber); }
+.pip.cur { outline: 3px solid var(--indigo-soft); outline-offset: 2px; }
+.legend { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.chip { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; padding: 2px 10px 2px 6px;
+  border: 2px solid currentColor; border-radius: 99px; background: var(--paper); }
+.chip i { width: 10px; height: 10px; background: currentColor; display: inline-block; }
+
+/* ---------------------------------------------------------------- puzzle layout */
+.pz-grid { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 26px; align-items: start; }
+.pz-main { grid-column: 1; grid-row: 1; min-width: 0; }
+.pz-side { grid-column: 2; grid-row: 1; position: sticky; top: 92px; }
+
+.card {
+  background: var(--paper); border: 3px solid var(--line); border-radius: var(--radius);
+  box-shadow: var(--shadow); padding: 16px 18px;
+}
+.side-top { display: flex; gap: 14px; align-items: center; }
+.portrait {
+  width: 84px; height: 84px; flex: none; border: 3px solid var(--line); border-radius: 12px;
+  background: var(--sprite-bg); display: grid; place-items: center;
+  background-image: linear-gradient(var(--sprite-grid) 2px, transparent 2px), linear-gradient(90deg, var(--sprite-grid) 2px, transparent 2px);
+  background-size: 12px 12px;
+}
+.portrait .sprite { width: 68px; height: 68px; }
+.portrait.lit { background-color: var(--amber-soft); }
+.portrait.lit .sprite { animation: bob 2s ease-in-out infinite; }
+.side h3 { margin: 2px 0 0; font-family: var(--pixel); font-size: 20px; color: var(--indigo); line-height: 1.15; }
+.side-sym { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--slate); }
+.side-sym .g { font-size: 20px; }
+.flavor { color: var(--slate); font-style: italic; margin: 12px 0; }
+.label { font-family: var(--pixel); font-size: 12px; text-transform: uppercase; color: var(--slate); margin: 14px 0 6px; letter-spacing: .5px; }
+.goal { background: var(--cream-2); border: 2px solid var(--line); border-radius: 10px; padding: 4px 12px 10px; }
+.goal .label { margin-top: 6px; color: var(--amber-deep); }
+.goal-text { font-size: 14px; color: var(--slate); }
+.goal-eq { font-size: 22px; padding: 4px 0 0; overflow-wrap: anywhere; }
+.epigraph { margin: 16px 0 4px; padding: 2px 0 2px 14px; border-left: 2px solid var(--amber-soft); }
+.epigraph blockquote { margin: 0; font-size: 13px; line-height: 1.5; color: var(--slate); }
+/* a deliberate line break gets a little more space than a wrap */
+.epigraph .ep-line { display: block; }
+.epigraph .ep-line + .ep-line { margin-top: .3em; }
+.epigraph.verse .ep-line { padding-left: 1.5em; text-indent: -1.5em; }
+.epigraph figcaption { margin-top: 6px; font-size: 11.5px; color: var(--slate); opacity: .8; }
+.epigraph figcaption::before { content: '— '; }
+.avail { list-style: none; padding: 0; margin: 0; display: grid; gap: 4px; }
+.avail li { display: grid; grid-template-columns: 2.2em auto 1fr; align-items: baseline; gap: 6px; font-size: 14px; }
+.avail li .g { font-size: 18px; }
+.avail-name { font-weight: 700; }
+.avail li .code { font-size: 13px; text-align: right; overflow-wrap: anywhere; }
+.avail li.locked { opacity: .55; }
+.avail li.locked .muted { text-align: right; font-size: 12px; }
+.avail-chips { display: flex; flex-wrap: wrap; gap: 2px 10px; font-size: 20px; }
+.small-note { font-size: 12px; margin-top: 2px; }
+/* Anything that opens a bird’s field-guide entry on a plain click shows the help cursor. */
+.side-sym [data-b], .avail [data-b], .avail-chips [data-b], .bird-card, .bird-card * { cursor: help; }
+.hints { margin: 0 0 8px; padding-left: 22px; font-size: 14px; }
+.hints li { margin-bottom: 6px; }
+.hints li.fresh { animation: pop .4s ease-out; }
+.hints .g { font-size: 1.05em; }
+.solution { font-size: 18px; background: var(--cream-2); border-radius: 8px; padding: 6px 10px; overflow-wrap: anywhere; }
+
+/* ---------------------------------------------------------------- buttons */
+.btn {
+  font-family: var(--pixel); font-size: 14px; padding: 9px 16px; border-radius: 10px;
+  border: 2px solid var(--line); box-shadow: var(--shadow-sm); background: var(--paper);
+  transition: transform .06s;
+}
+.btn:active { transform: translate(3px, 3px); box-shadow: none; }
+.btn.primary { background: var(--amber); color: var(--on-amber); }
+.btn.primary:hover { background: var(--amber-hi); }
+.btn.ghost:hover { background: var(--amber-soft); }
+.btn.small { font-size: 12px; padding: 6px 12px; }
+.btn.danger { background: var(--danger-bg); }
+.row { display: flex; flex-wrap: wrap; gap: 10px; justify-content: flex-end; margin-top: 16px; }
+
+/* ---------------------------------------------------------------- editor (uiua-flavored) */
+.ed { position: relative; }
+.ed-tab {
+  display: inline-flex; align-items: stretch; margin-left: 0;
+  background: var(--paper); border: 3px solid var(--line); border-bottom: none;
+  border-radius: 12px 12px 0 0; overflow: hidden; position: relative; z-index: 1; top: 3px;
+  max-width: calc(100% - 4px);
+}
+.ed-nav { width: 44px; border: none; background: transparent; display: grid; place-items: center; color: var(--indigo); }
+.ed-nav svg { width: 16px; height: 16px; }
+.ed-nav:hover:not(:disabled) { background: var(--amber-soft); }
+.ed-nav:disabled { color: var(--slate-soft); }
+.ed-sel { position: relative; display: flex; align-items: center; border-left: 3px solid var(--line); border-right: 3px solid var(--line); min-width: 0; }
+.ed-sel select {
+  appearance: none; -webkit-appearance: none; border: none; background: transparent; font-family: var(--sans); font-weight: 700;
+  font-size: 18px; color: var(--ink); padding: 9px 40px 9px 16px; cursor: pointer; min-width: 200px; max-width: 100%;
+  text-overflow: ellipsis;
+}
+.ed-sel svg { position: absolute; right: 12px; width: 14px; height: 14px; pointer-events: none; color: var(--slate); }
+
+.ed-box {
+  background: var(--code-bg); border: 3px solid var(--line); border-radius: 0 var(--radius) var(--radius) var(--radius);
+  box-shadow: var(--shadow); overflow: hidden;
+}
+.ed-pal {
+  display: flex; flex-wrap: wrap; gap: 2px; padding: 8px 10px; background: var(--cream-2);
+  border-bottom: 2px solid var(--cream-3);
+}
+.gl {
+  border: none; background: transparent; border-radius: 7px; padding: 2px 6px; min-width: 34px; min-height: 38px;
+  font-family: var(--mono); font-weight: 700; font-size: 24px; line-height: 1.1;
+  display: inline-flex; flex-direction: column; align-items: center; justify-content: center;
+  transition: transform .08s, background .1s;
+}
+.gl:hover { background: var(--paper); transform: translateY(-2px); }
+.gl:active { transform: translateY(1px); }
+.gl.labeled { padding: 4px 8px 2px; }
+.gl-n { font-family: var(--pixel); font-size: 9px; font-weight: 400; color: var(--slate); letter-spacing: .3px; }
+.gl.locked { opacity: .35; filter: grayscale(1); }
+.gl-sym { color: var(--slate); }
+
+.ed-code { position: relative; display: flex; min-height: 158px; }
+.ed-stack { position: relative; flex: 1; min-width: 0; }
+.ed-hl, .ed-ta {
+  margin: 0; border: 0; font-size: 22px; line-height: 1.55; letter-spacing: 0; tab-size: 2;
+  white-space: pre-wrap; overflow-wrap: anywhere; word-break: normal;
+  padding: 14px 56px 18px 0; font-variant-ligatures: none;
+}
+.ed-hl { min-height: 6.6em; color: var(--ink); }
+.ed-hl .ln { position: relative; padding-left: var(--gutter); min-height: 1.55em; }
+.ed-hl .ln::before {
+  content: attr(data-n); position: absolute; left: 0; width: calc(var(--gutter) - .75em); text-align: right;
+  color: var(--slate-soft); font-weight: 400;
+}
+.ed-hl .g { font-weight: 700; }
+.ed-ta {
+  position: absolute; inset: 0; width: 100%; height: 100%; resize: none; overflow: hidden;
+  padding-left: var(--gutter); background: transparent; color: transparent; caret-color: var(--indigo);
+  outline: none; -webkit-text-fill-color: transparent;
+}
+.ed-ta::placeholder { color: var(--slate-soft); -webkit-text-fill-color: var(--slate-soft); }
+.ed-ta::selection { background: rgba(242, 178, 62, .35); }
+.ed-tools { position: absolute; right: 8px; top: 10px; display: flex; flex-direction: column; gap: 4px; z-index: 2; }
+.ed-tools button {
+  width: 34px; height: 34px; border: none; background: transparent; color: var(--slate-2); border-radius: 8px;
+  display: grid; place-items: center;
+}
+.ed-tools button:hover { background: var(--cream-2); color: var(--indigo); }
+.ed-tools svg { width: 20px; height: 20px; }
+
+.ed-out {
+  display: flex; gap: 12px; align-items: flex-end; background: var(--out-bg); border-top: 2px solid var(--out-line);
+  padding: 12px 12px 12px 16px; min-height: 76px;
+}
+.ed-result { flex: 1; min-width: 0; font-size: 16px; }
+.btn-run {
+  font-family: var(--pixel); font-size: 20px; padding: 10px 22px; border-radius: 10px; flex: none;
+  border: 2px solid var(--line); background: var(--amber); color: var(--on-amber); box-shadow: var(--shadow-sm);
+  transition: transform .06s;
+}
+.btn-run:hover { background: var(--amber-hi); }
+.btn-run:active { transform: translate(3px, 3px); box-shadow: none; }
+.ed-foot { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; padding: 8px 4px 0; color: var(--slate-2); font-size: 14px; }
+.idle { font-style: italic; padding: 6px 0; }
+
+/* trace */
+.tr-head { font-size: 18px; margin-bottom: 6px; overflow-wrap: anywhere; }
+.tr { display: grid; grid-template-columns: 1.8em 1fr; align-items: baseline; font-size: 17px; line-height: 1.6; }
+.tr .code { overflow-wrap: anywhere; }
+.tr-by { color: var(--slate-2); font-family: var(--mono); font-size: 14px; white-space: nowrap; }
+.tr-by .arrow { margin-right: 4px; }
+.tr-by .g { font-size: 15px; }
+/* the redex about to fire: tinted and underlined in its bird's family color.
+   what the last step produced: overlined (no tint) in the same color. A subterm can carry both;
+   one owns the bottom edge and the other the top, so they stack without ambiguity. */
+.trace { position: relative; }
+.trace .tr { position: relative; z-index: 1; } /* text above the threads where wrapped lines force a crossing */
+.trace .tr + .tr { margin-top: 11px; }
+.tr-wires { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.rx, .rs, .w { --fc: var(--amber-deep); }
+.rx-dist { --fc: var(--f-dist); } .rx-cancel { --fc: var(--f-cancel); } .rx-ident { --fc: var(--f-ident); }
+.rx-comp { --fc: var(--f-comp); } .rx-perm { --fc: var(--f-perm); } .rx-dup { --fc: var(--f-dup); } .rx-sage { --fc: var(--f-sage); }
+.rx { border-radius: 4px; padding: 1px 0;
+  background: rgba(242, 178, 62, .16); background: color-mix(in srgb, var(--fc) 15%, transparent);
+  box-shadow: inset 0 -2px 0 var(--fc); }
+.rs { padding: 1px 0; box-shadow: inset 0 2px 0 var(--fc);
+  box-shadow: inset 0 2px 0 color-mix(in srgb, var(--fc) 65%, transparent); }
+.w path { fill: none; stroke: var(--fc); stroke-width: 1.5; stroke-linecap: round; opacity: .55; }
+.w circle { fill: var(--fc); opacity: .8; }
+.loop path { fill: none; stroke: var(--amber-deep); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 4 3; }
+.loop path + path { stroke-dasharray: none; }
+.tr-tag { display: inline-block; margin-left: 8px; padding: 0 7px; border: 1.5px solid var(--amber-deep); border-radius: 999px;
+  color: var(--amber-deep); font-family: var(--sans); font-size: 11px; line-height: 16px; letter-spacing: .04em;
+  text-transform: uppercase; white-space: nowrap; vertical-align: 2px; }
+.loop-note b { color: var(--amber-deep); }
+.loop-note .tr-tag { margin: 0 1px; vertical-align: 1px; }
+.nb-res .loop-note { margin: 4px 0 2px; }
+.tr.skip { color: var(--slate-2); font-size: 14px; font-style: italic; }
+.note { color: var(--slate); font-size: 14px; margin: 6px 0 2px; }
+.verdict {
+  display: flex; gap: 10px; align-items: center; margin-top: 10px; padding: 8px 12px;
+  border: 2px solid var(--line); border-radius: 10px; font-size: 15px;
+}
+.verdict:first-child { margin-top: 0; }
+.verdict.yes { background: var(--yes-bg); animation: pop .35s ease-out; }
+.verdict.no { background: var(--no-bg); }
+.v-ico { font-family: var(--sans); font-weight: 800; font-size: 15px; width: 24px; height: 24px; display: grid; place-items: center;
+  border-radius: 6px; background: var(--paper); border: 2px solid var(--line); flex: none; }
+.verdict.yes .v-ico { color: var(--ok); }
+.verdict.no .v-ico { color: var(--bad); }
+.verdict .g { font-size: 1.1em; }
+
+/* notebook */
+.nb-main { max-width: 980px; }
+.nb-row { display: grid; grid-template-columns: 2em 1fr; gap: 6px; align-items: start; padding: 4px 0; border-bottom: 1px dashed var(--out-line); }
+.nb-row:last-child { border-bottom: none; }
+.nb-ln { color: var(--slate-soft); font-family: var(--mono); text-align: right; padding-top: 2px; }
+.nb-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; font-size: 18px; }
+.nb-line .code { overflow-wrap: anywhere; }
+.nb-line .arrow { color: var(--amber-deep); font-weight: 700; }
+.nb-meta { font-size: 12px; color: var(--slate-2); font-family: var(--pixel); }
+.nb-row details summary { font-size: 12px; color: var(--slate); cursor: pointer; font-family: var(--pixel); }
+.nb-row .verdict { margin-top: 0; }
+
+/* ---------------------------------------------------------------- field guide */
+.field-guide { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 16px; }
+.bird-card {
+  position: relative; text-align: left; background: var(--paper); border: 3px solid var(--line);
+  border-radius: 12px; box-shadow: var(--shadow-sm); padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 4px;
+  transition: transform .1s;
+}
+.bird-card:not(.locked):hover { transform: translate(-2px, -2px); box-shadow: 5px 5px 0 var(--shade); }
+.bird-card:not(.locked):hover .sprite { animation: hop .5s ease-in-out; }
+.bird-card.locked { background: var(--locked-bg); box-shadow: 3px 3px 0 var(--slate-soft); border-color: var(--slate-soft); }
+.bc-sprite { height: 72px; display: grid; place-items: center; background: var(--sprite-bg); border-radius: 8px; margin-bottom: 4px; }
+.bc-sprite .sprite { width: 64px; height: 64px; }
+.bc-head { display: flex; align-items: baseline; gap: 8px; }
+.bc-head .g { font-size: 22px; }
+.bc-name { font-weight: 800; }
+.bc-rule { font-size: 14px; overflow-wrap: anywhere; }
+.badge { position: absolute; top: 8px; right: 8px; font-family: var(--pixel); font-size: 10px; padding: 1px 6px; border-radius: 6px; border: 2px solid var(--line); }
+.badge.d { background: var(--amber); color: var(--on-amber); }
+.badge.m { background: var(--paper); color: var(--slate); }
+
+/* ---------------------------------------------------------------- tooltip */
+.tooltip {
+  position: fixed; z-index: 60; pointer-events: none; max-width: min(460px, calc(100vw - 16px));
+  background: var(--paper); border: 2px solid var(--line); border-radius: 12px; box-shadow: 4px 4px 0 var(--shade);
+  padding: 10px 14px; animation: fade .1s ease-out;
+}
+.tt-head { display: flex; align-items: center; gap: 10px; }
+.tt-name { font-family: var(--mono); font-size: 18px; font-weight: 600; color: var(--indigo); }
+.tt-bad { color: var(--bad); font-family: var(--pixel); font-size: 22px; }
+.tt-rule { font-size: 20px; margin: 4px 0; }
+.tt-desc { font-family: var(--mono); font-size: 14px; color: var(--ink); }
+.tt-more { font-size: 13px; color: var(--slate-2); margin-top: 4px; }
+
+/* ---------------------------------------------------------------- toast */
+.toast {
+  position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 80;
+  font-family: var(--pixel); font-size: 14px; background: var(--indigo); color: var(--cream);
+  padding: 10px 18px; border-radius: 10px; box-shadow: 3px 3px 0 var(--amber); transition: opacity .4s;
+}
+.toast.out { opacity: 0; }
+
+/* ---------------------------------------------------------------- modal */
+.modal {
+  position: fixed; inset: 0; z-index: 50; background: var(--backdrop); display: grid; place-items: center;
+  padding: 16px; animation: fade .15s ease-out; overflow-y: auto;
+}
+.modal-card {
+  position: relative; background: var(--paper); border: 3px solid var(--line); border-radius: 18px;
+  box-shadow: 8px 8px 0 var(--shade); padding: 24px; width: min(460px, 100%); animation: rise .25s ease-out;
+  max-height: calc(100vh - 32px); overflow-y: auto;
+}
+.modal-card.wide { width: min(680px, 100%); }
+.modal-card.small { width: min(380px, 100%); }
+.modal-x { position: absolute; top: 8px; right: 10px; border: none; background: transparent; font-size: 28px; line-height: 1; color: var(--slate); width: 36px; height: 36px; border-radius: 8px; }
+.modal-x:hover { background: var(--cream-2); }
+.m-title { font-family: var(--pixel); font-size: 22px; color: var(--indigo); margin: 0 0 12px; }
+.modal hr { border: none; border-top: 2px dashed var(--cream-3); margin: 16px 0; }
+.switch { display: flex; align-items: center; gap: 10px; margin: 10px 0; cursor: pointer; font-weight: 600; }
+.switch input { position: absolute; opacity: 0; }
+.switch span { width: 40px; height: 22px; border: 2px solid var(--line); border-radius: 99px; background: var(--cream-2); position: relative; flex: none; transition: background .15s; }
+.switch span::after { content: ''; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 4px; background: var(--ink); transition: transform .15s; }
+.switch input:checked + span { background: var(--amber); }
+.switch input:checked + span::after { transform: translateX(18px); }
+.switch input:focus-visible + span { outline: 3px solid var(--amber); outline-offset: 2px; }
+
+.celebrate { text-align: center; overflow: hidden; }
+.cel-kicker { font-family: var(--pixel); font-size: 26px; color: var(--amber-deep); text-shadow: 2px 2px 0 var(--shade); animation: pop .4s ease-out; }
+.cel-sprite { width: 128px; height: 128px; margin: 8px auto; background: var(--amber-soft); border: 3px solid var(--line); border-radius: 18px; display: grid; place-items: center; }
+.cel-sprite .sprite { width: 104px; height: 104px; animation: hop 0.9s ease-in-out infinite; }
+.cel-name { font-family: var(--pixel); font-size: 24px; margin: 6px 0 2px; color: var(--indigo); }
+.cel-rule { font-size: 22px; }
+.cel-text { color: var(--slate); }
+.cel-sol { background: var(--cream-2); border-radius: 10px; padding: 8px; font-size: 18px; overflow-wrap: anywhere; }
+.cel-sol .muted { font-family: var(--pixel); font-size: 11px; margin-right: 6px; }
+.cel-extra { font-family: var(--pixel); color: var(--amber-deep); font-size: 14px; }
+.celebrate .row { justify-content: center; }
+.confetti { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.confetti i { position: absolute; top: -12px; left: var(--x); width: 8px; height: 8px; background: var(--c); border: 1px solid var(--line);
+  transform: rotate(var(--r)); animation: fall 1.6s var(--d) cubic-bezier(.3, .6, .5, 1) forwards; }
+
+.guide { display: grid; grid-template-columns: 150px 1fr; gap: 20px; }
+.guide-sprite { width: 150px; height: 150px; background: var(--sprite-bg); border: 3px solid var(--line); border-radius: 16px; display: grid; place-items: center; }
+.guide-sprite .sprite { width: 124px; height: 124px; animation: bob 2s ease-in-out infinite; }
+.guide h3 { font-family: var(--pixel); font-size: 24px; margin: 4px 0; color: var(--indigo); display: flex; align-items: center; gap: 10px; }
+.guide-rule { font-size: 24px; background: var(--cream-2); border-radius: 10px; padding: 6px 12px; display: inline-block; }
+.guide-sol { display: flex; flex-direction: column; background: var(--cream-2); border-radius: 8px; padding: 6px 10px; margin-bottom: 6px; font-size: 18px; overflow-wrap: anywhere; }
+.guide-sol .muted { font-size: 12px; font-family: var(--pixel); }
+.guide .row { justify-content: flex-start; }
+
+.help-head { display: flex; gap: 6px; }
+.help-head .sprite { width: 48px; height: 48px; }
+.help-head .sprite:nth-child(2) { animation: bob 2s .3s ease-in-out infinite; }
+.help-head .sprite:nth-child(3) { animation: bob 2s .6s ease-in-out infinite; }
+.help p, .help li { color: var(--ink); }
+.help .code { background: var(--cream-2); border-radius: 6px; padding: 0 5px; font-size: 16px; white-space: nowrap; }
+.help-trace { background: var(--out-bg); border-radius: 10px; padding: 8px 12px; border: 2px solid var(--out-line); }
+.help-trace .code { background: none; }
+.help-list { padding-left: 20px; }
+.help-list li { margin-bottom: 4px; }
+
+/* ---------------------------------------------------------------- dark: the forest at night
+   Same four colors, turned around: indigo becomes the sky, cream becomes the ink,
+   amber stays the lantern, slate stays the quiet voice. */
+:root[data-theme="dark"] {
+  --cream: #1c1a3b;
+  --cream-2: #2b2858;
+  --cream-3: #37336b;
+  --paper: #24224a;
+  --code-bg: #211f45;
+  --out-bg: #18163a;
+  --indigo: #b8b3ff;
+  --indigo-soft: #7f7ad0;
+  --amber: #f2b23e;
+  --amber-soft: #4a3c22;
+  --amber-deep: #f5c46a;
+  --slate: #b2b8c8;
+  --slate-2: #8b93aa;
+  --slate-soft: #575e7c;
+  --ok: #72d39d;
+  --bad: #f2827b;
+
+  --f-dist: #ab95f5;
+  --f-cancel: #7fa9f2;
+  --f-ident: #b1b9c8;
+  --f-comp: #5ccabd;
+  --f-perm: #f4b74c;
+  --f-dup: #f28fae;
+  --f-sage: #dcc964;
+
+  --ink: #f4ead3;
+  --line: #5d58b0;
+  --shade: #0c0b20;
+  --on-amber: #231f52;
+  --amber-hi: #f7c25b;
+  --var-c: #e6defc;
+  --dots: rgba(242, 178, 62, .07);
+  --out-line: #2e2b5c;
+  --yes-bg: #1d4636;
+  --no-bg: #4d2433;
+  --danger-bg: #5a2a35;
+  --locked-bg: #1f1d40;
+  --backdrop: rgba(6, 5, 18, .62);
+  --sprite-bg: #423e7e;
+  --sprite-grid: #4b4789;
+  --sprite-line: #110f2b;
+  color-scheme: dark;
+}
+:root[data-theme="dark"] .p1 { color: #a79df0; }
+:root[data-theme="dark"] .p2 { color: #e2ad55; }
+:root[data-theme="dark"] .hole { background: rgba(242, 178, 62, .14); }
+:root[data-theme="dark"] .banner h2 { text-shadow: 2px 2px 0 #3d2f6a; }
+:root[data-theme="dark"] .ed-ta::selection { background: rgba(242, 178, 62, .3); }
+:root[data-theme="dark"] .bird-card.locked { box-shadow: 3px 3px 0 var(--shade); border-color: #3a3768; }
+:root[data-theme="dark"] .top { box-shadow: 0 3px 0 var(--amber), 0 10px 24px rgba(0, 0, 0, .25); }
+:root[data-theme="dark"] .sprite.lk { filter: brightness(.5) saturate(.7); }
+:root[data-theme="dark"] .portrait.lit { --sprite-grid: #5b4a28; }
+.sprite .o { fill: var(--sprite-line); }
+.theme-btn svg { width: 18px; height: 18px; display: block; margin: auto; }
+.theme-btn .moon { display: none; }
+:root[data-theme="dark"] .theme-btn .sun { display: none; }
+:root[data-theme="dark"] .theme-btn .moon { display: block; }
+body, .card, .ed-box, .ed-pal, .ed-out, .bird-card, .modal-card, .nav button { transition: background-color .25s, border-color .25s, color .25s, transform .08s; }
+.theme-picker { display: flex; gap: 6px; margin: 6px 0 4px; }
+.theme-picker button { flex: 1; font-family: var(--pixel); font-size: 12px; padding: 7px 4px; border: 2px solid var(--line); border-radius: 9px; background: var(--paper); box-shadow: 2px 2px 0 var(--shade); }
+.theme-picker button.on { background: var(--amber); color: var(--on-amber); }
+
+/* ---------------------------------------------------------------- motion */
+@keyframes bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
+@keyframes hop { 0%, 100% { transform: translateY(0); } 30% { transform: translateY(-10px); } 55% { transform: translateY(0); } 70% { transform: translateY(-4px); } }
+@keyframes pop { 0% { transform: scale(.92); opacity: .3; } 70% { transform: scale(1.03); } 100% { transform: scale(1); opacity: 1; } }
+@keyframes rise { from { transform: translateY(16px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes fall { to { transform: translateY(560px) rotate(calc(var(--r) + 540deg)); opacity: .9; } }
+/* the finale's bouncing cards sit above everything, the celebration included */
+.finale { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 1000; cursor: pointer; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+
+/* ---------------------------------------------------------------- small screens */
+@media (max-width: 920px) {
+  .pz-grid { grid-template-columns: 1fr; gap: 20px; }
+  .pz-side { grid-column: 1; grid-row: 1; position: static; }
+  .pz-main { grid-row: 2; }
+  .banner { grid-template-columns: 1fr; }
+  .pips { justify-content: flex-start; max-width: none; }
+}
+@media (max-width: 640px) {
+  :root { --gutter: 2em; }
+  .top-in { flex-wrap: wrap; gap: 8px 12px; padding: 8px 12px; }
+  .brand-text { font-size: 13px; }
+  .logo .sprite { width: 32px; height: 32px; }
+  .progress { margin-left: auto; font-size: 12px; }
+  .nav { order: 3; width: 100%; margin: 0; }
+  .nav button { flex: 1; font-size: 11px; padding: 7px 4px; }
+  .nav .help-btn { flex: 0 0 38px; }
+  main { padding: 16px 12px 30px; }
+  .card { padding: 14px; }
+  .ed-hl, .ed-ta { font-size: 18px; padding-right: 46px; }
+  .ed-tools button { width: 30px; height: 30px; }
+  .ed-sel select { font-size: 16px; min-width: 0; padding-left: 10px; padding-right: 32px; }
+  .ed-nav { width: 38px; }
+  .ed-out { flex-direction: column; align-items: stretch; }
+  .btn-run { align-self: flex-end; }
+  .ed-foot { font-size: 12px; }
+  .ed-foot .kbd-hint { display: none; }
+  .tr { grid-template-columns: 1.6em 1fr; font-size: 15px; }
+  .goal-eq { font-size: 19px; }
+  .field-guide { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+  .guide { grid-template-columns: 1fr; }
+  .guide-sprite { width: 120px; height: 120px; }
+  .guide-sprite .sprite { width: 100px; height: 100px; }
+  .modal-card { padding: 20px 16px; }
+}
+</style>
+</head>
+<body>
+  <header class="top">
+    <div class="top-in">
+      <a class="brand" href="#" onclick="return false" aria-label="For the Birds">
+        <span id="logo" class="logo"></span>
+        <span class="brand-text"><b>For the</b><b>Birds</b></span>
+      </a>
+      <nav class="nav" aria-label="Main">
+        <button data-view="puzzles">Puzzles</button>
+        <button data-view="notebook">Notebook</button>
+        <button data-view="field-guide">Field Guide</button>
+        <button data-theme-toggle class="help-btn theme-btn" aria-label="Switch between light and dark" data-tip="Light / dark"><svg class="sun" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M7 0h2v3H7zM7 13h2v3H7zM0 7h3v2H0zM13 7h3v2h-3zM2 3.4L3.4 2l2 2L4 5.4zM10.6 12l1.4-1.4 2 2-1.4 1.4zM12 2l1.4 1.4-2 2L10 4zM2 12.6l2-2L5.4 12l-2 2zM5 5h6v6H5z"/></svg><svg class="moon" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M6 1h4v1H8v1H7v2H6v4h1v2h1v1h2v1h3v1h-1v1H9v1H5v-1H3v-1H2v-2H1V5h1V3h1V2h3z"/></svg></button>
+        <button data-help class="help-btn" aria-label="How to play">?</button>
+      </nav>
+      <div id="progress" class="progress"></div>
+    </div>
+  </header>
+
+  <main id="view"></main>
+
+  <footer class="foot">Puzzles in combinatory logic, using the bird names popularized by Raymond Smullyan.</footer>
+
+  <div id="tooltip" class="tooltip" role="tooltip" hidden></div>
+  <div id="modal" class="modal" hidden></div>
+
+  <script>
+/* For the Birds — the combinatory-logic engine.
+ * Terms:  {t:0,n}  variable     {t:1,n}  bird (combinator)
+ *         {t:2,f,x} application {t:3,i}  rule parameter (templates only)
+ *         {t:4}     hole (the bird being searched for, in goals)
+ * No dependencies; works in the browser (window.FTB.Engine) and in Node.
+ */
+/* Glossary: the code's terms and the words players see.
+ *   bird / combinator (t:1)         → bird
+ *   application  f x  (t:2)         → call x to f; "f's answer to x" (calls and answers are names)
+ *   spine  f x y z                  → x, y and z called to f in turn
+ *   variable (t:0)                  → wildcard (the same letter is the same bird throughout)
+ *   hole (t:4)                      → "?": the bird you're looking for
+ *   PRIMITIVES (S, K)               → starting birds
+ *   a term for the target from allowed birds → show how to locate it (a route of calls ending in its name)
+ *   puzzle target, once solved      → located bird
+ *   arity                           → never shown; a rule only says something after enough calls in turn
+ *   step(), one reduction step      → a step: working out one answer with one bird's rule
+ *   redex / its result              → the part a rule can work out next / what it works out to
+ *   normal order                    → working out the leftmost answer first
+ *   normal form                     → settles
+ *   divergence / cycle              → never settles / a loop
+ *   meet(), joinable / convertible  → the same bird: the rules work both lines out to a common line
+ *   equal() (Böhm-style, extensional) → answers just like (diagnostic only; never proof of sameness)
+ *   fixed point  f x = x            → f is fond of x
+ *   running a check                 → Try
+ *   a notebook line / puzzle input  → a call / your solution
+ */
+(function (G) {
+  'use strict';
+  const V = n => ({ t: 0, n }), C = n => ({ t: 1, n }), A = (f, x) => ({ t: 2, f, x });
+  const P = i => ({ t: 3, i });
+  const HOLE = { t: 4 };
+
+  let BIRD = Object.create(null);   // sym -> bird record
+  let DEFS = Object.create(null);   // sym -> {arity, body, params}
+
+  const isLower = c => c >= 'a' && c <= 'z';
+  const UPPER = /[A-ZΦΨ]/;
+  const SUFFIX = /[0-9*'′]/;
+
+  /* ---------------------------------------------------------------- birds */
+  function setBirds(list) {
+    BIRD = Object.create(null); DEFS = Object.create(null);
+    for (const b of list) BIRD[b.sym] = b;
+    for (const b of list) {
+      const [lhs, rhs] = b.rule.split('=').map(s => s.trim());
+      const params = lhs.split('').filter(isLower);
+      const { term, errors } = parse(tokenize(rhs));
+      if (errors.length || !term) throw new Error('Bad rule for ' + b.sym + ': ' + b.rule);
+      const toTpl = t => t.t === 0 ? (params.includes(t.n) ? P(params.indexOf(t.n)) : t)
+        : t.t === 2 ? A(toTpl(t.f), toTpl(t.x)) : t;
+      DEFS[b.sym] = { arity: params.length, body: toTpl(term), params };
+    }
+  }
+
+  /* ------------------------------------------------------------ tokenizer */
+  function tokenize(src) {
+    const toks = [];
+    let i = 0;
+    const push = (type, s, e, extra) => toks.push(Object.assign({ type, text: src.slice(s, e), s, e }, extra));
+    while (i < src.length) {
+      const c = src[i];
+      if (c === '\n') { push('nl', i, i + 1); i++; continue; }
+      if (/\s/.test(c)) {
+        let j = i; while (j < src.length && src[j] !== '\n' && /\s/.test(src[j])) j++;
+        push('ws', i, j); i = j; continue;
+      }
+      if (c === '#') {
+        let j = src.indexOf('\n', i); if (j < 0) j = src.length;
+        push('comment', i, j); i = j; continue;
+      }
+      if (c === '(' || c === ')') { push('paren', i, i + 1); i++; continue; }
+      if (c === '?') { push('hole', i, i + 1); i++; continue; }
+      /* A capital, with any suffix that makes a bird's symbol (B1, C*, W'), is a bird; every
+         lowercase letter is a variable on its own. */
+      if (UPPER.test(c)) {
+        let j = i + 1; while (j < src.length && SUFFIX.test(src[j])) j++;
+        let sym = src.slice(i, j).replace(/′/g, "'");
+        while (sym.length > 1 && !BIRD[sym]) sym = sym.slice(0, -1);
+        j = i + sym.length;
+        if (BIRD[sym]) push('bird', i, j, { sym });
+        else push('err', i, j, { msg: 'There is no bird called “' + sym + '” in this forest.' });
+        i = j; continue;
+      }
+      if (isLower(c)) { push('var', i, i + 1); i++; continue; }
+      push('err', i, i + 1, { msg: 'Unexpected character “' + c + '”.' });
+      i++;
+    }
+    return toks;
+  }
+
+  /* --------------------------------------------------------------- parser */
+  function parse(toks) {
+    const ts = toks.filter(t => t.type !== 'ws' && t.type !== 'nl' && t.type !== 'comment');
+    const errors = [];
+    for (const t of ts) if (t.type === 'err') errors.push({ s: t.s, e: t.e, msg: t.msg });
+    let pos = 0;
+    function seq(depth) {
+      let acc = null;
+      while (pos < ts.length) {
+        const t = ts[pos];
+        if (t.type === 'paren' && t.text === ')') {
+          if (depth > 0) return acc;
+          errors.push({ s: t.s, e: t.e, msg: 'This “)” has no matching “(”.' }); pos++; continue;
+        }
+        let node = null;
+        if (t.type === 'paren') {
+          pos++;
+          const inner = seq(depth + 1);
+          if (pos >= ts.length) errors.push({ s: t.s, e: t.e, msg: 'This “(” is never closed.' });
+          else { pos++; if (!inner) errors.push({ s: t.s, e: t.e, msg: 'Empty parentheses hold no bird.' }); }
+          node = inner;
+        } else {
+          pos++;
+          if (t.type === 'bird') node = C(t.sym);
+          else if (t.type === 'var') node = V(t.text);
+          else if (t.type === 'hole') node = HOLE;
+        }
+        if (node) acc = acc ? A(acc, node) : node;
+      }
+      return acc;
+    }
+    const term = seq(0);
+    return { term, errors };
+  }
+
+  /* Split a source into logical lines (for the notebook). */
+  function parseLines(src) {
+    const toks = tokenize(src);
+    const lines = [[]];
+    for (const t of toks) { if (t.type === 'nl') lines.push([]); else lines[lines.length - 1].push(t); }
+    return lines.map((lt, i) => ({ line: i, toks: lt, src: lt.map(t => t.text).join(''), ...parse(lt) }));
+  }
+
+  /* -------------------------------------------------------------- helpers */
+  function atoms(t, acc = { birds: new Set(), vars: new Set(), hole: false }) {
+    if (t.t === 0) acc.vars.add(t.n);
+    else if (t.t === 1) acc.birds.add(t.n);
+    else if (t.t === 2) { atoms(t.f, acc); atoms(t.x, acc); }
+    else if (t.t === 4) acc.hole = true;
+    return acc;
+  }
+  function sizeCap(t, cap) {
+    let n = 0; const st = [t];
+    while (st.length) { const u = st.pop(); if (++n > cap) return n; if (u.t === 2) { st.push(u.f, u.x); } }
+    return n;
+  }
+  function subst(t, cand) {
+    if (t.t === 4) return cand;
+    if (t.t === 2) { const f = subst(t.f, cand), x = subst(t.x, cand); return (f === t.f && x === t.x) ? t : A(f, x); }
+    return t;
+  }
+  function inst(t, args) {
+    if (t.t === 3) return args[t.i];
+    if (t.t === 2) return A(inst(t.f, args), inst(t.x, args));
+    return t;
+  }
+  function same(a, b) {
+    if (a === b) return true;
+    if (a.t !== b.t) return false;
+    if (a.t === 2) return same(a.f, b.f) && same(a.x, b.x);
+    if (a.t === 4) return true;
+    return a.n === b.n;
+  }
+
+  /* ---------------------------------------------------- reduction (normal order) */
+  function step(t) {
+    const sp = []; let h = t;
+    while (h.t === 2) { sp.push(h.x); h = h.f; }
+    sp.reverse();
+    if (h.t === 1) {
+      const d = DEFS[h.n];
+      if (d && sp.length >= d.arity) {
+        let r = inst(d.body, sp);
+        for (let i = d.arity; i < sp.length; i++) r = A(r, sp[i]);
+        // path ('f' = function side, 'x' = argument side) to the redex in the old term,
+        // which is also where its result sits in the new term
+        return { t: r, by: h.n, path: 'f'.repeat(sp.length - d.arity) };
+      }
+    }
+    for (let i = 0; i < sp.length; i++) {
+      const s = step(sp[i]);
+      if (s) {
+        let r = h;
+        for (let j = 0; j < sp.length; j++) r = A(r, j === i ? s.t : sp[j]);
+        return { t: r, by: s.by, path: 'f'.repeat(sp.length - 1 - i) + 'x' + s.path };
+      }
+    }
+    return null;
+  }
+
+  /* Exact structural key of a term, for spotting a term we have met before. */
+  function termKey(t) { return t.t === 2 ? '(' + termKey(t.f) + ' ' + termKey(t.x) + ')' : t.t + (t.n == null ? '' : t.n); }
+
+  /* Normal-order reduction. Each step is fully determined by the term before it, so if a term ever
+     comes back the reduction is caught in that loop for good: we stop and report
+     cycle: {from, to}, where steps[to-1] leads back to the term first seen after `from` steps
+     (term 0 being the start). Since normal order reaches a normal form whenever there is one,
+     a loop also proves the term has none. (Terms over CYCLE_SIZE nodes aren't remembered; a
+     loop through terms that big is left to the step and size limits.) */
+  const CYCLE_SIZE = 800;
+  function normalize(t, maxSteps = 300, sizeLimit = 3000) {
+    const steps = [], seen = new Map(); let cur = t;
+    const visit = (u, i) => {
+      if (sizeCap(u, CYCLE_SIZE) > CYCLE_SIZE) return -1;
+      const k = termKey(u), j = seen.get(k);
+      if (j !== undefined) return j;
+      seen.set(k, i); return -1;
+    };
+    visit(cur, 0);
+    for (let k = 0; k < maxSteps; k++) {
+      const s = step(cur);
+      if (!s) return { steps, nf: true, final: cur };
+      steps.push(s); cur = s.t;
+      if (sizeCap(cur, sizeLimit) > sizeLimit) return { steps, nf: false, final: cur, blowup: true };
+      const j = visit(cur, steps.length);
+      if (j >= 0) return { steps, nf: false, final: cur, cycle: { from: j, to: steps.length } };
+    }
+    return { steps, nf: !step(cur), final: cur };
+  }
+
+  /* Head reduction only, with a shared fuel budget. */
+  function whnf(t, B) {
+    for (;;) {
+      const sp = []; let h = t;
+      while (h.t === 2) { sp.push(h.x); h = h.f; }
+      sp.reverse();
+      if (h.t === 1) {
+        const d = DEFS[h.n];
+        if (d && sp.length >= d.arity) {
+          if (--B.fuel < 0) return null;
+          let r = inst(d.body, sp);
+          for (let i = d.arity; i < sp.length; i++) r = A(r, sp[i]);
+          t = r; continue;
+        }
+      }
+      return { t, head: h, args: sp };
+    }
+  }
+
+  /* Böhm-style equality up to a depth: compare head normal forms, then arguments.
+   * When a head is a bird still waiting for guests, feed both sides a fresh guest.
+   * Returns true, false, or null (one side never settled down). */
+  let FRESH = 0;
+  function eq(a, b, depth, B) {
+    const ha = whnf(a, B); if (!ha) return null;
+    const hb = whnf(b, B); if (!hb) return null;
+    const ca = ha.head.t === 1, cb = hb.head.t === 1;
+    const argsEq = () => {
+      for (let i = 0; i < ha.args.length; i++) {
+        const r = eq(ha.args[i], hb.args[i], depth - 1, B);
+        if (r !== true) return r;
+      }
+      return true;
+    };
+    if (!ca && !cb) {
+      if (ha.head.n !== hb.head.n || ha.args.length !== hb.args.length) return false;
+      if (depth <= 0) return true;
+      return argsEq();
+    }
+    // A plain guest at one head and a still-hungry bird at the other: the bird must
+    // eventually produce that guest. If we run out of patience first, they differ.
+    if (depth <= 0) return ca && cb;
+    if (ca && cb && ha.head.n === hb.head.n && ha.args.length === hb.args.length) {
+      const r = argsEq();
+      if (r === true) return true;
+      if (r === null) return null;
+    }
+    const v = V('·' + (++FRESH));
+    return eq(A(ha.t, v), A(hb.t, v), depth - 1, B);
+  }
+
+  function equal(a, b, depth = 8, fuel = 40000) {
+    const B = { fuel };
+    const r = eq(a, b, depth, B);
+    return { result: r, fuelUsed: fuel - B.fuel };
+  }
+
+  /* ------------------------------------------------ sameness: a common reduct */
+  /* Every one-step reduct of t, at any redex (not just the leftmost), as {t, by, path}. A redex is a
+     subterm whose head bird has exactly as many arguments as its rule needs; its path uses the same
+     'f'/'x' notation as step(), and the result sits at that same path in the new term. */
+  function reducts(t) {
+    const out = [];
+    (function rec(u, path, rebuild) {
+      const s = step(u);
+      if (s && s.path === '') out.push({ t: rebuild(s.t), by: s.by, path });
+      if (u.t === 2) {
+        rec(u.f, path + 'f', v => rebuild(A(v, u.x)));
+        rec(u.x, path + 'x', v => rebuild(A(u.f, v)));
+      }
+    })(t, '', v => v);
+    return out;
+  }
+
+  /* Are a and b the same bird, by the rules alone (no extensionality)? That holds exactly when both
+     reduce to a common term (Church–Rosser). Tried in order of cost:
+       1. both normal-order reductions settle: the same bird iff the normal forms are identical;
+          if only one settles and the other provably loops, they differ;
+       2. the two normal-order paths pass through a common term;
+       3. a breadth-first search from both sides over reducts at any redex, within a budget.
+     Returns { result: true | false | null, how, left, right, common }, where left / right are the
+     step lists ({t, by, path}, as step() gives) from a and from b to the common term. null means
+     no common term was found within the budget: unconfirmed, not proven different. */
+  function meet(a, b, opts = {}) {
+    const maxSteps = opts.maxSteps || 300, budget = opts.budget || 20000, maxSize = opts.maxSize || 400;
+    const na = normalize(a, maxSteps), nb = normalize(b, maxSteps);
+    if (na.nf && nb.nf) {
+      const r = same(na.final, nb.final);
+      return { result: r, how: 'nf', left: na.steps, right: nb.steps, common: r ? na.final : null, na, nb };
+    }
+    if ((na.nf && nb.cycle) || (nb.nf && na.cycle)) return { result: false, how: 'nf', left: na.steps, right: nb.steps, common: null, na, nb };
+    // 2. the leftmost-first paths share a term
+    const terms = n => [null, ...n.steps].map((s, i) => (i ? s.t : null));
+    const ta = terms(na); ta[0] = a;
+    const tb = terms(nb); tb[0] = b;
+    const posB = new Map();
+    tb.forEach((t, j) => { if (sizeCap(t, CYCLE_SIZE) <= CYCLE_SIZE) { const k = termKey(t); if (!posB.has(k)) posB.set(k, j); } });
+    let best = null;
+    ta.forEach((t, i) => {
+      if (sizeCap(t, CYCLE_SIZE) > CYCLE_SIZE) return;
+      const j = posB.get(termKey(t));
+      if (j !== undefined && (!best || i + j < best[0] + best[1])) best = [i, j];
+    });
+    if (best) return { result: true, how: 'path', left: na.steps.slice(0, best[0]), right: nb.steps.slice(0, best[1]), common: ta[best[0]], na, nb };
+    // 3. bidirectional breadth-first search; each side remembers how it reached every term
+    const seen = [new Map(), new Map()], queue = [[a], [b]], heads = [0, 0];
+    seen[0].set(termKey(a), null); seen[1].set(termKey(b), null);
+    const trail = (side, k) => {
+      const out = [];
+      for (let e = seen[side].get(k); e; e = seen[side].get(e.from)) out.push(e.step);
+      return out.reverse();
+    };
+    let n = 0;
+    while ((heads[0] < queue[0].length || heads[1] < queue[1].length) && n < budget) {
+      for (const side of [0, 1]) {
+        if (heads[side] >= queue[side].length) continue;
+        const t = queue[side][heads[side]++], from = termKey(t); n++;
+        for (const r of reducts(t)) {
+          if (sizeCap(r.t, maxSize) > maxSize) continue;
+          const k = termKey(r.t);
+          if (seen[side].has(k)) continue;
+          seen[side].set(k, { from, step: r });
+          if (seen[1 - side].has(k)) {
+            const mine = trail(side, k), theirs = trail(1 - side, k);
+            return { result: true, how: 'search', left: side ? theirs : mine, right: side ? mine : theirs, common: r.t, na, nb };
+          }
+          queue[side].push(r.t);
+        }
+      }
+    }
+    return { result: null, how: 'none', left: na.steps, right: nb.steps, common: null, na, nb };
+  }
+
+  /* -------------------------------------------------------------- printing */
+  function show(t, max = 600) {
+    let out = '', cut = false;
+    (function rec(t, arg) {
+      if (out.length > max) { cut = true; return; }
+      if (t.t === 2) {
+        if (arg) out += '(';
+        rec(t.f, false); rec(t.x, true);
+        if (arg) out += ')';
+      } else if (t.t === 4) out += '?';
+      else if (t.t === 3) out += '#' + t.i;
+      else out += t.n;
+    })(t, false);
+    return cut ? out.slice(0, max) + '…' : out;
+  }
+
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  /* A symbol's numeric suffix is set as a subscript and its stars as superscripts (B1 -> B₁, C* -> C*),
+     drawn small inside the line (on the baseline / under the cap line) so they never cross reduction marks.
+     One span per character so the editor can give each exactly one monospace cell. */
+  function symHTML(text) {
+    const m = /^(.*?)(\d*)(\**)$/.exec(String(text));
+    const wrap = (cls, str) => [...str].map(c => '<span class="' + cls + '">' + c + '</span>').join('');
+    return esc(m[1]) + wrap('sub', m[2]) + wrap('sup', m[3]);
+  }
+  function birdSpan(sym, extra = '', text = sym) {
+    const b = BIRD[sym];
+    return '<span class="g f-' + (b ? b.fam : 'x') + extra + '" data-b="' + esc(sym) + '">' + symHTML(text) + '</span>';
+  }
+  /* opts.hole: html to use for the hole; opts.max: char budget;
+     opts.marks: [{path, cls, by, k}] wraps the subterm at each path in <span class="cls rx-FAM" data-k>.
+     Marks sit at subterm paths, so any two are either nested or disjoint and the spans always nest;
+     two marks on the same path open in list order. (opts.mark: {path, by} is shorthand for one 'rx' mark.) */
+  function showHTML(t, opts = {}) {
+    const max = opts.max || 600;
+    let len = 0, cut = false;
+    const parts = [];
+    const marks = opts.marks || (opts.mark ? [{ path: opts.mark.path, by: opts.mark.by, cls: 'rx' }] : []);
+    const open = path => { for (const m of marks) if (m.path === path) {
+      const b = BIRD[m.by];
+      parts.push('<span class="' + m.cls + ' rx-' + (b ? b.fam : 'x') + '"' + (m.k != null ? ' data-k="' + m.k + '"' : '') + '>');
+    } };
+    const close = path => { for (const m of marks) if (m.path === path) parts.push('</span>'); };
+    (function rec(t, arg, depth, path) {
+      if (len > max) { cut = true; return; }
+      if (t.t === 2) {
+        if (arg) { parts.push('<span class="p p' + (depth % 3) + '">(</span>'); len++; }
+        open(path);
+        rec(t.f, false, depth + (arg ? 1 : 0), path + 'f'); rec(t.x, true, depth + (arg ? 1 : 0), path + 'x');
+        close(path);
+        if (arg) { parts.push('<span class="p p' + (depth % 3) + '">)</span>'); len++; }
+      } else {
+        open(path);
+        if (t.t === 4) { parts.push(opts.hole || '<span class="hole">?</span>'); len++; }
+        else if (t.t === 1) { parts.push(birdSpan(t.n)); len += t.n.length; }
+        else { parts.push('<span class="v">' + esc(t.n) + '</span>'); len++; }
+        close(path);
+      }
+    })(t, false, 0, '');
+    return parts.join('') + (cut ? '<span class="cut">…</span>' : '');
+  }
+
+  /* Syntax highlighting of raw source, one <div class="ln"> per line. */
+  function highlight(src) {
+    const toks = tokenize(src);
+    const lines = [[]];
+    let depth = 0;
+    for (const t of toks) {
+      if (t.type === 'nl') { lines.push([]); continue; }
+      const L = lines[lines.length - 1];
+      switch (t.type) {
+        case 'ws': L.push(esc(t.text)); break;
+        case 'comment': L.push('<span class="cm">' + esc(t.text) + '</span>'); break;
+        case 'paren': {
+          if (t.text === ')') depth = Math.max(0, depth - 1);
+          L.push('<span class="p p' + (depth % 3) + '">' + t.text + '</span>');
+          if (t.text === '(') depth++;
+          break;
+        }
+        case 'bird': L.push(birdSpan(t.sym, '', t.text)); break;
+        case 'var': L.push('<span class="v" data-var="' + t.text + '">' + t.text + '</span>'); break;
+        case 'hole': L.push('<span class="hole">?</span>'); break;
+        default: L.push('<span class="err" data-err="' + esc(t.msg) + '">' + esc(t.text) + '</span>');
+      }
+    }
+    return lines.map((l, i) => '<div class="ln" data-n="' + (i + 1) + '">' + (l.join('') || ' ') + '</div>').join('');
+  }
+
+  /* A bird's rule as a term pair, e.g. S x y z  =  x z (y z). */
+  function ruleTerms(sym, head) {
+    const d = DEFS[sym];
+    let lhs = head || C(sym);
+    for (const p of d.params) lhs = A(lhs, V(p));
+    const rhs = inst(d.body, d.params.map(V));
+    return { lhs, rhs };
+  }
+
+  const Engine = {
+    V, C, A, HOLE, setBirds, tokenize, parse, parseLines, atoms, subst, same,
+    step, normalize, whnf, equal, reducts, meet, show, showHTML, highlight, ruleTerms, esc, birdSpan, symHTML,
+    bird: s => BIRD[s], def: s => DEFS[s], get birds() { return BIRD; }
+  };
+  G.FTB = G.FTB || {};
+  G.FTB.Engine = Engine;
+  if (typeof module !== 'undefined') module.exports = Engine;
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+  <script>
+/* For the Birds — the field guide.
+ * Each bird: symbol, name, rule (guests = result), family, a short description,
+ * and a recipe for its pixel portrait (see sprites.js).
+ * Bird names follow the now-standard nomenclature of combinatory-logic folklore.
+ */
+(function (G) {
+  'use strict';
+  const FAMILIES = {
+    dist:   { label: 'Distributors', blurb: 'share a bird among others' },
+    cancel: { label: 'Cancellators', blurb: 'drop a bird along the way' },
+    ident:  { label: 'Identity',     blurb: 'answers with the very bird it hears of' },
+    comp:   { label: 'Compositors',  blurb: 'relay one bird’s answer to another' },
+    perm:   { label: 'Permuters',    blurb: 'rearrange birds called in turn' },
+    dup:    { label: 'Duplicators',  blurb: 'use a bird twice' },
+    sage:   { label: 'Sages',        blurb: 'answer any bird with a bird it is fond of' }
+  };
+
+  const BIRDS = [
+    { sym: 'S', name: 'Starling', rule: 'xyz = xz(yz)', fam: 'dist',
+      desc: 'Called x, y and z in turn, ends with the same bird as calling z to x and to y, then the second answer to the first.',
+      sp: { b: '#4d4b86', h: '#7472b8', w: '#38366a', k: '#f2b23e', speck: '#e8e4ff', tail: 'short' } },
+    { sym: 'K', name: 'Kestrel', rule: 'xy = x', fam: 'cancel',
+      desc: 'Hearing of x, answers with a bird that answers x to everything.',
+      sp: { b: '#e49a5e', h: '#f8dcb8', w: '#8c96aa', c: '#8c96aa', k: '#5c6675', tail: 'long', beak: 'hook', mask: '#3c3f55' } },
+    { sym: 'I', name: 'Identity', rule: 'x = x', fam: 'ident',
+      desc: 'Hearing of any bird, answers with that same bird.',
+      sp: { b: '#f1e2bd', h: '#fff8e6', w: '#d8c497', k: '#f2b23e', tail: 'short' } },
+    { sym: 'M', name: 'Mockingbird', rule: 'x = xx', fam: 'dup',
+      desc: 'Hearing of x, answers with whatever x answers on hearing of itself.',
+      sp: { b: '#a6aebb', h: '#eceef2', w: '#5c6675', bars: '#ffffff', k: '#3c3f55', tail: 'long' } },
+    { sym: 'T', name: 'Thrush', rule: 'xy = yx', fam: 'perm',
+      desc: 'Called x and y in turn, ends with y’s answer to x.',
+      sp: { b: '#b48c66', h: '#f6e8d2', w: '#8a6a4a', speck: '#8a6a4a', speckOn: 'h', k: '#f2b23e', tail: 'short' } },
+    { sym: 'B', name: 'Bluebird', rule: 'xyz = x(yz)', fam: 'comp',
+      desc: 'Composes: Bxy is a bird whose answer to any z is x’s answer to y’s answer to z.',
+      sp: { b: '#6f90e2', h: '#f4b98c', w: '#4f6fc2', k: '#3c3f55', tail: 'short' } },
+    { sym: 'W', name: 'Warbler', rule: 'xy = xyy', fam: 'dup',
+      desc: 'Called x and y in turn, ends with the same bird as calling y to x twice in turn.',
+      sp: { b: '#f3d35d', h: '#fcec9f', w: '#b5a64c', k: '#3c3f55', tail: 'short', stripe: '#8a7d2e' } },
+    { sym: 'D', name: 'Dove', rule: 'xyzw = xy(zw)', fam: 'comp',
+      desc: 'After two calls in turn it reaches a bird that answers just like B(xy).',
+      sp: { b: '#cbc4dc', h: '#ebe6f1', w: '#a9a1c1', k: '#e07a92', tail: 'short' } },
+    { sym: 'B1', name: 'Blackbird', rule: 'xyzw = x(yzw)', fam: 'comp',
+      desc: 'Called x, y, z and w in turn, ends with x’s answer to yzw.',
+      sp: { b: '#40445a', h: '#555b74', w: '#2f3344', k: '#f2b23e', ring: '#f2b23e', tail: 'long' } },
+    { sym: 'E', name: 'Eagle', rule: 'xyzwv = xy(zwv)', fam: 'comp',
+      desc: 'Called x, y, z, w and v in turn, ends with xy’s answer to zwv.',
+      sp: { b: '#8b5c3e', h: '#a77352', w: '#6b4430', c: '#fff8e6', k: '#f2b23e', beak: 'hook', tail: 'fan' } },
+    { sym: 'B2', name: 'Bunting', rule: 'xyzwv = x(yzwv)', fam: 'comp',
+      desc: 'Called x, y, z, w and v in turn, ends with x’s answer to yzwv.',
+      sp: { b: '#5b80e2', h: '#86a3f2', w: '#3e5ec2', k: '#9aa3b0', tail: 'short' } },
+    { sym: 'D1', name: 'Dickcissel', rule: 'xyzwv = xyz(wv)', fam: 'comp',
+      desc: 'After three calls in turn it reaches a bird that answers just like B(xyz).',
+      sp: { b: '#c6a676', h: '#f3d35d', w: '#a07a4a', c: '#9aa3b0', k: '#5c6675', bib: '#3c3f55', tail: 'short' } },
+    { sym: 'B3', name: 'Becard', rule: 'xyzw = x(y(zw))', fam: 'comp',
+      desc: 'Called x, y, z and w in turn, ends with x’s answer to y’s answer to zw.',
+      sp: { b: '#8d929e', h: '#dadde3', w: '#5c6675', c: '#2f3344', k: '#3c3f55', tail: 'short' } },
+    { sym: 'D2', name: 'Dovekie', rule: 'xyzwv = x(yz)(wv)', fam: 'comp',
+      desc: 'Called x, y, z, w and v in turn, ends with the same bird as calling yz and then wv to x in turn.',
+      sp: { b: '#2f3344', h: '#fbf7ee', w: '#23262f', k: '#23262f', tail: 'short' } },
+    { sym: 'R', name: 'Robin', rule: 'xyz = yzx', fam: 'perm',
+      desc: 'Called x, y and z in turn, ends with yzx, sending x to the back.',
+      sp: { b: '#7d6f67', h: '#f08a4b', w: '#5e534d', c: '#3e3836', k: '#f2b23e', tail: 'short' } },
+    { sym: 'C', name: 'Cardinal', rule: 'xyz = xzy', fam: 'perm',
+      desc: 'Called x, y and z in turn, ends with xzy, swapping the last two.',
+      sp: { b: '#e0525c', h: '#ee7c82', w: '#b83c46', k: '#f2b23e', crest: 'spike', mask: '#2f3344', tail: 'long' } },
+    { sym: 'V', name: 'Vireo', rule: 'xyz = zxy', fam: 'perm',
+      desc: 'Called x, y and z in turn, ends with zxy, bringing z to the front.',
+      sp: { b: '#a9b96b', h: '#f3f1d9', w: '#899a50', k: '#5c6675', stripe: '#fbf7ee', tail: 'short' } },
+    { sym: 'F', name: 'Finch', rule: 'xyz = zyx', fam: 'perm',
+      desc: 'Called x, y and z in turn, ends with zyx, the order reversed.',
+      sp: { b: '#e98ba1', h: '#f6d6dc', w: '#9c7a6a', k: '#c9861b', tail: 'short' } },
+    { sym: 'Q', name: 'Queer', rule: 'xyz = y(xz)', fam: 'perm',
+      desc: 'Composes the other way around: Qxy answers just like Byx.',
+      sp: { b: '#b59be6', h: '#e7dbfb', w: '#8c70c8', k: '#5c6675', crest: 'tuft', tail: 'long', rainbow: true } },
+    { sym: 'Q1', name: 'Quixotic', rule: 'xyz = x(zy)', fam: 'perm',
+      desc: 'Called x, y and z in turn, ends with x’s answer to z’s answer to y.',
+      sp: { b: '#80c8b8', h: '#d7f0ea', w: '#58a797', k: '#f2b23e', crest: 'tuft', tail: 'short' } },
+    { sym: 'Q2', name: 'Quizzical', rule: 'xyz = y(zx)', fam: 'perm',
+      desc: 'Called x, y and z in turn, ends with y’s answer to z’s answer to x.',
+      sp: { b: '#f2b23e', h: '#fbe3a8', w: '#c9861b', k: '#3c3f55', crest: 'curl', tail: 'short' } },
+    { sym: 'Q3', name: 'Quirky', rule: 'xyz = z(xy)', fam: 'perm',
+      desc: 'Called x, y and z in turn, ends with z’s answer to xy.',
+      sp: { b: '#f290a8', h: '#fbd6df', w: '#d06a86', k: '#f2b23e', crest: 'spike', tail: 'short' } },
+    { sym: 'Q4', name: 'Quacky', rule: 'xyz = z(yx)', fam: 'perm',
+      desc: 'Called x, y and z in turn, ends with z’s answer to yx.',
+      sp: { b: '#90c2e8', h: '#ddeffc', w: '#6a9cc8', k: '#f2b23e', beak: 'long', tail: 'short' } },
+    { sym: 'C*', name: 'Cardinal Once Removed', rule: 'xyzw = xywz', fam: 'perm',
+      desc: 'Called x, y, z and w in turn, ends with xywz: x and y stay put while the Cardinal’s swap happens behind them.',
+      sp: { b: '#e07b6c', h: '#f2b0a6', w: '#b85a4c', k: '#f2b23e', crest: 'spike', tail: 'long' } },
+    { sym: 'R*', name: 'Robin Once Removed', rule: 'xyzw = xzwy', fam: 'perm',
+      desc: 'Called x, y, z and w in turn, ends with xzwy: x stays first while the Robin’s rotation happens behind it.',
+      sp: { b: '#9b8d85', h: '#f5a673', w: '#6e625b', c: '#5e534d', k: '#f2b23e', tail: 'long' } },
+    { sym: 'L', name: 'Lark', rule: 'xy = x(yy)', fam: 'dup',
+      desc: 'Called x and y in turn, ends with x’s answer to y’s answer on hearing of itself.',
+      sp: { b: '#caa97b', h: '#f2e4c9', w: '#a6855a', k: '#5c6675', crest: 'tuft', tail: 'short' } },
+    { sym: "W'", name: 'Converse Warbler', rule: 'xy = yxx', fam: 'dup',
+      desc: 'The Warbler turned around: called x and y in turn, ends with the same bird as calling x to y twice in turn.',
+      sp: { b: '#dac34f', h: '#f4e79b', w: '#9c8b3a', k: '#3c3f55', tail: 'short', stripe: '#8a7d2e', flip: true } },
+    { sym: 'H', name: 'Hummingbird', rule: 'xyz = xyzy', fam: 'dup',
+      desc: 'Called x, y and z in turn, ends with xyzy: y is called once more at the end.',
+      sp: { b: '#5dbb8a', h: '#e6f4ec', w: '#3e9e6a', k: '#2f3344', beak: 'needle', bib: '#e0525c', tail: 'short' } },
+    { sym: 'G', name: 'Goldfinch', rule: 'xyzw = xw(yz)', fam: 'comp',
+      desc: 'Called x, y, z and w in turn, ends with xw’s answer to yz.',
+      sp: { b: '#f6d23e', h: '#fbe9a0', w: '#2f3344', bars: '#ffffff', c: '#2f3344', k: '#f2a0a0', tail: 'short' } },
+    { sym: 'Φ', name: 'Phoenix', rule: 'xyzw = x(yw)(zw)', fam: 'dist',
+      desc: 'Called x, y, z and w in turn, ends with the same bird as calling yw and then zw to x in turn.',
+      sp: { b: '#f27b3f', h: '#f9c86b', w: '#d9503a', k: '#f2b23e', crest: 'flame', tail: 'fan' } },
+    { sym: 'Ψ', name: 'Psi', rule: 'xyzw = x(yz)(yw)', fam: 'dist',
+      desc: 'Called x, y, z and w in turn, ends with the same bird as calling yz and then yw to x in turn.',
+      sp: { b: '#706bd8', h: '#b9b5f2', w: '#4e49b5', k: '#f2b23e', crest: 'trident', tail: 'long' } },
+    { sym: 'O', name: 'Owl', rule: 'xy = y(xy)', fam: 'dup',
+      desc: 'Called x and y in turn, ends with y’s answer to xy.',
+      sp: { b: '#a98565', h: '#ebddc7', w: '#866548', k: '#c9861b', crest: 'ears', ring: '#f2b23e', tail: 'short' } },
+    { sym: 'U', name: 'Turing', rule: 'xy = y(xxy)', fam: 'dup',
+      desc: 'Called x and y in turn, ends with y’s answer to xxy. Its answer on hearing of itself, UU, is a sage.',
+      sp: { b: '#3a9e95', h: '#c0e7e2', w: '#2a7a72', k: '#f2b23e', speck: '#c0e7e2', tail: 'long' } },
+    { sym: 'Y', name: 'Sage', rule: 'x = x(Yx)', fam: 'sage',
+      desc: 'Hearing of any bird x, answers with a bird that x is fond of.',
+      sp: { b: '#9dc18b', h: '#e5f0da', w: '#7a9e68', k: '#f2b23e', crest: 'tuft', ring: '#f2b23e', tail: 'fan' } },
+    { sym: 'J', name: 'Jay', rule: 'xyzw = xy(xwz)', fam: 'dist',
+      desc: 'Called x, y, z and w in turn, ends with xy’s answer to xwz. With only the Jay and the Identity bird, much of the forest can be located.',
+      sp: { b: '#5a8fd8', h: '#e9eef6', w: '#3e6fb8', bars: '#2f3344', k: '#2f3344', crest: 'spike', bib: '#2f3344', tail: 'long' } }
+  ];
+
+  G.FTB = G.FTB || {};
+  G.FTB.FAMILIES = FAMILIES;
+  G.FTB.BIRDS = BIRDS;
+  if (typeof module !== 'undefined') module.exports = { FAMILIES, BIRDS };
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+  <script>
+/* For the Birds — habitats and puzzles.
+ * A puzzle either names a target bird (its rule becomes the goal) or gives
+ * explicit goal equations using "?" for the bird you're looking for.
+ * Palette: S, K and every bird that is the answer to an earlier puzzle, never
+ * the puzzle's own target. `exclude` removes birds from that; `allowed`
+ * replaces it outright (for "locate X using only Y" puzzles).
+ */
+(function (G) {
+  'use strict';
+  const CHAPTERS = [
+    { id: 'meadow', name: 'Starling Meadow',
+      blurb: 'This meadow has only the Starling and the Kestrel. Every other kind of bird in the forest can be located using just these two.' },
+    { id: 'hollow', name: 'Bluebird Hollow',
+      blurb: 'The Bluebird relays one bird’s answer to another. Its relatives compose in other arrangements.' },
+    { id: 'thicket', name: 'Thrush Thicket',
+      blurb: 'The Thrush swaps two birds: called x and y in turn, it ends with y’s answer to x. With the Bluebird, it can put birds called in turn into any order.' },
+    { id: 'wetlands', name: 'Warbler Wetlands',
+      blurb: 'The Warbler uses a bird twice. With the Bluebird and the Cardinal, it is enough to locate a Starling without the Kestrel.' },
+    { id: 'summit', name: 'Sage Summit',
+      blurb: 'A bird is fond of x when its answer to x is x itself. A sage, hearing of any bird x, answers with a bird that x is fond of.' },
+    { id: 'ridge', name: 'Jay Ridge',
+      blurb: 'With only the Jay and the Identity bird, much of the forest can be located.' }
+  ];
+
+  const PUZZLES = [
+    /* ---------------- Starling Meadow ---------------- */
+    { id: 'm-identity', ch: 'meadow', target: 'I',
+      flavor: 'The Identity bird answers with the bird it hears of.',
+      hints: [
+        'The Kestrel’s answer to x answers x to everything, so the next bird called to it is dropped. Arrange for the dropped bird not to matter.',
+        'Try calling a Kestrel to a Starling first: S K y z = K z (y z).',
+        'K z (y z) is just z, whatever y is. So S K followed by any bird at all will do.'
+      ] },
+    { id: 'm-mocking', ch: 'meadow', target: 'M',
+      flavor: 'Hearing of any bird, the Mockingbird answers with that bird’s answer on hearing of itself.',
+      hints: [
+        'You need x called to x. The Starling’s rule calls one bird to two others.',
+        'S a b x = a x (b x). Choose a and b so that a x and b x are both just x.',
+        'Two Identity birds will do it.'
+      ] },
+    { id: 'm-thrush', ch: 'meadow', target: 'T',
+      flavor: 'Called x and y in turn, the Thrush ends with y’s answer to x.',
+      hints: [
+        'T x is itself a bird. Whatever y you call to it, it must answer y x.',
+        'S I (K x) y = I y (K x y) = y x. So you want a bird whose answer to x is S I (K x).',
+        'S (K a) b x = a (b x) passes b’s answer on to a. Take a = S I and b = K.'
+      ] },
+    { id: 'm-bluebird', ch: 'meadow', target: 'B',
+      flavor: 'The Bluebird relays one bird’s answer to another.',
+      hints: [
+        'A Kestrel can shield a bird from a call: S (K a) b z = a (b z).',
+        'So you want a bird whose answer to x is S (K x).',
+        'That is the same trick again, one level up: S (K S) K x = K S x (K x) = S (K x).'
+      ] },
+    { id: 'm-warbler', ch: 'meadow', target: 'W',
+      flavor: 'Called x and y in turn, the Warbler ends with xyy: y is called to x twice in turn.',
+      hints: [
+        'S x g y = x y (g y). If g y were just y, you would have x y y.',
+        'So W x is the same as S x I. Now find a bird whose answer to x is S x I.',
+        'S S (K I) x = S x (K I x) = S x I. A Thrush and Starling would work too.'
+      ] },
+
+    /* ---------------- Bluebird Hollow ---------------- */
+    { id: 'h-dove', ch: 'hollow', target: 'D',
+      flavor: 'The Dove composes like the Bluebird, one call later.',
+      hints: [
+        'In x y (z w), the pair x y acts like a single bird composed with z.',
+        'So D x y z w = B (x y) z w, and you want D x y = B (x y).',
+        'B B x y = B (x y).'
+      ] },
+    { id: 'h-blackbird', ch: 'hollow', target: 'B1',
+      flavor: 'Called x, y, z and w in turn, the Blackbird relays yzw to x.',
+      hints: [
+        'In x (y z w), the bird x is composed with y z.',
+        'B x (y z) w = x (y z w). So you want B1 x y z = B x (y z).',
+        'B x (y z) = B (B x) y z, and B (B x) = B B B x.'
+      ] },
+    { id: 'h-eagle', ch: 'hollow', target: 'E',
+      flavor: 'Called x, y, z, w and v in turn, the Eagle ends with xy’s answer to zwv.',
+      hints: [
+        'Treat x y as a single bird. What is left looks familiar.',
+        'E x y z w v = B1 (x y) z w v.',
+        'Anything of the form f (x y) can be had as B f x y. So try B B1.'
+      ] },
+    { id: 'h-bunting', ch: 'hollow', target: 'B2',
+      flavor: 'Called x, y, z, w and v in turn, the Bunting relays yzwv to x.',
+      hints: [
+        'x (y z w v) is x composed with y z w.',
+        'B x (y z w) v = x (y z w v), and a Blackbird can deliver that: B1 (B x) y z w = B x (y z w).',
+        'B1 (B x) y z w v = B x (y z w) v. Now find a bird whose answer to x is B1 (B x): that is B B1 B.'
+      ] },
+    { id: 'h-dickcissel', ch: 'hollow', target: 'D1',
+      flavor: 'The Dickcissel composes like the Bluebird, two calls later.',
+      hints: [
+        'x y z is a single bird composed with w.',
+        'D1 x y z = B (x y z). Compare this with the Blackbird’s rule.',
+        'B1 B x y z = B (x y z). (B D works too.)'
+      ] },
+    { id: 'h-becard', ch: 'hollow', target: 'B3',
+      flavor: 'Called x, y, z and w in turn, the Becard ends with x’s answer to y’s answer to zw.',
+      hints: [
+        'x (y (z w)) is x composed with (y composed with z).',
+        'B x (B y z) w = x (B y z w) = x (y (z w)).',
+        'B x (B y z) = B (B x) (B y) z. Try Bluebirds in front of Bluebirds.'
+      ] },
+    { id: 'h-dovekie', ch: 'hollow', target: 'D2',
+      flavor: 'Called x, y, z, w and v in turn, the Dovekie ends with x(yz)(wv): two compositions side by side.',
+      hints: [
+        'x (y z) (w v) is a Dove pattern whose first part is itself x (y z).',
+        'D a b c d = a b (c d). Let a = x and b = y z.',
+        'D x (y z) is reached from D D x y z.'
+      ] },
+
+    /* ---------------- Thrush Thicket ---------------- */
+    { id: 't-robin', ch: 'thicket', target: 'R',
+      flavor: 'Called x, y and z in turn, the Robin ends with x at the back of the line.',
+      hints: [
+        'The Thrush puts a bird at the end: T x f = f x. Make f = y z.',
+        'B (T x) y z = T x (y z) = y z x.',
+        'So R x = B (T x) — which is B B T x.'
+      ] },
+    { id: 't-cardinal', ch: 'thicket', target: 'C',
+      flavor: 'Called x, y and z in turn, the Cardinal ends with xzy, swapping the last two.',
+      hints: [
+        'Robins rotate three birds called in turn. Rotating a rotation can produce a swap.',
+        'R x y z = y z x. What do two or three Robins in a row do?',
+        'R R R x y z: work it out one step at a time.'
+      ] },
+    { id: 't-finch', ch: 'thicket', target: 'F',
+      flavor: 'Called x, y and z in turn, the Finch ends with zyx, the order reversed.',
+      hints: [
+        'Combine a Cardinal with a Robin.',
+        'C (R x) y z = R x z y = z y x.',
+        'So F x = C (R x). Compose C after R.'
+      ] },
+    { id: 't-vireo', ch: 'thicket', target: 'V',
+      flavor: 'The Vireo pulls the last bird called to the front of the line.',
+      hints: [
+        'Swap the last two birds, then let a Thrush finish the job.',
+        'C (T x) y z = T x z y = z x y.',
+        'So V x = C (T x).'
+      ] },
+    { id: 't-queer', ch: 'thicket', target: 'Q',
+      flavor: 'The Queer bird composes, but in the opposite order from the Bluebird.',
+      hints: [
+        'y (x z) = B y x z.',
+        'So Q x y = B y x. Which bird swaps the first two birds called to B in turn?',
+        'A Cardinal and a Bluebird.'
+      ] },
+    { id: 't-quirky', ch: 'thicket', target: 'Q3',
+      flavor: 'Called x, y and z in turn, the Quirky bird ends with z’s answer to xy.',
+      hints: [
+        'z (x y) = T (x y) z.',
+        'So Q3 x y = T (x y). Compose T after x.',
+        'B T.'
+      ] },
+    { id: 't-quixotic', ch: 'thicket', target: 'Q1',
+      flavor: 'The Quixotic bird calls y to z, then relays the answer to x.',
+      hints: [
+        'x (z y) = B x z y.',
+        'So you want Q1 x = C (B x).',
+        'C after B: B C B.'
+      ] },
+    { id: 't-quizzical', ch: 'thicket', target: 'Q2',
+      flavor: 'The Quizzical bird calls x to z, then relays the answer to y.',
+      hints: [
+        'Compare Q2 x y z = y (z x) with Q1 y x z.',
+        'Q2 x y = Q1 y x.',
+        'Swap the first two birds called to a Quixotic bird: C Q1.'
+      ] },
+    { id: 't-quacky', ch: 'thicket', target: 'Q4',
+      flavor: 'Called x, y and z in turn, the Quacky bird ends with z’s answer to yx.',
+      hints: [
+        'z (y x) = T (y x) z.',
+        'Compare with Q1: Q1 a b c = a (c b).',
+        'Q1 T x y z = T (y x) z.'
+      ] },
+    { id: 't-cstar', ch: 'thicket', target: 'C*',
+      flavor: 'A Cardinal once removed: x and y stay put while the Cardinal’s swap happens behind them.',
+      hints: [
+        'x y w z = C (x y) z w.',
+        'So C* x y = C (x y).',
+        'Pass x y on to C: B C.'
+      ] },
+    { id: 't-rstar', ch: 'thicket', target: 'R*',
+      flavor: 'A Robin once removed: x stays put while the Robin’s rotation happens behind it.',
+      hints: [
+        'A Robin can be located using only Cardinals: C C is one. Maybe something similar works “once removed.”',
+        'C* x y z w = x y w z. Two swaps in a row can rotate.',
+        'C* C*.'
+      ] },
+
+    /* ---------------- Warbler Wetlands ---------------- */
+    { id: 'w-lark', ch: 'wetlands', target: 'L',
+      flavor: 'The Lark calls y to itself, then relays the answer to x.',
+      hints: [
+        'First locate a Mockingbird with what you have: W I y = y y.',
+        'x (y y) = B x M y.',
+        'B W B also works: B W B x y = W (B x) y = B x y y.'
+      ] },
+    { id: 'w-converse', ch: 'wetlands', target: "W'",
+      flavor: 'The Warbler with its first two birds reversed: called x and y in turn, it ends with yxx.',
+      hints: [
+        'y x x = W y x.',
+        'So W\' x y = W y x: swap the first two birds called to something.',
+        'C W.'
+      ] },
+    { id: 'w-humming', ch: 'wetlands', target: 'H',
+      flavor: 'Called x, y and z in turn, the Hummingbird ends with xyzy: y is called once more at the end.',
+      hints: [
+        'x y z y = C (x y) y z.',
+        'C (x y) y = B C x y y = W (B C x) y.',
+        'So H x = W (B C x). Compose W after B C.'
+      ] },
+    { id: 'w-goldfinch', ch: 'wetlands', target: 'G',
+      flavor: 'Called x, y, z and w in turn, the Goldfinch ends with xw’s answer to yz.',
+      hints: [
+        'x w (y z) = C x (y z) w.',
+        'So G x y z = C x (y z) = B (C x) y z.',
+        'G x = B (C x): that is B B C x.'
+      ] },
+    { id: 'w-starling', ch: 'wetlands', target: 'S', title: 'The Starling Returns', exclude: ['S', 'K'],
+      flavor: 'Show how to locate a Starling without using the Kestrel.',
+      hints: [
+        'The Goldfinch does nearly what you want: G x y z w = x w (y z). What if w = z?',
+        'S x y z = G x y z z = W (G x y) z.',
+        'S x y = W (G x y). Compose twice: B (B W) G, with G = B B C.'
+      ] },
+    { id: 'w-phoenix', ch: 'wetlands', target: 'Φ',
+      flavor: 'The Phoenix calls w to y and to z, then calls both answers to x in turn.',
+      hints: [
+        'S a b w = a w (b w). Choose a so that a w = x (y w).',
+        'a = B x y. So Φ x y z = S (B x y) z.',
+        'Φ x y = S (B x y). That is B (B S) B.'
+      ] },
+    { id: 'w-psi', ch: 'wetlands', target: 'Ψ',
+      flavor: 'The Psi bird calls z and w to y separately, then calls both answers to x in turn.',
+      hints: [
+        'x (y z) (y w) is a Dovekie pattern, with y used twice.',
+        'The Hummingbird calls y once more at the end: H f y z = f y z y.',
+        'Ψ x = H (D2 x), and B B (B B) is a Dovekie.'
+      ] },
+    { id: 'w-owl', ch: 'wetlands', target: 'O',
+      flavor: 'Called x and y in turn, the Owl ends with y’s answer to xy.',
+      hints: [
+        'y (x y) = I y (x y).',
+        'That is a Starling pattern: S a b y = a y (b y).',
+        'S I.'
+      ] },
+
+    /* ---------------- Sage Summit ---------------- */
+    { id: 's-ego', ch: 'summit', title: 'Hopelessly Egocentric',
+      goal: [['?y', '?']], cand: 'A',
+      flavor: 'Find a bird that, whatever it hears of, answers with itself.',
+      hints: [
+        'If K a = a, then a y = K a y = a. So you want a bird the Kestrel is fond of.',
+        'For any bird f: B f M (B f M) = f (M (B f M)). So M (B f M) is a bird f is fond of.',
+        'M (B K M).'
+      ] },
+    { id: 's-agree', ch: 'summit', title: 'Agreeable Neighbor',
+      goal: [['?y', 'y?']], cand: 'A',
+      flavor: 'Find a bird whose answer to any bird is that bird’s answer to it.',
+      hints: [
+        'If T a = a, then a y = T a y = y a.',
+        'So you want a bird that the Thrush is fond of.',
+        'The same pattern as before: M (B T M).'
+      ] },
+    { id: 's-sage', ch: 'summit', target: 'Y',
+      flavor: 'A sage, hearing of any bird x, answers with a bird that x is fond of.',
+      hints: [
+        'Every bird x is fond of M (B x M). Now find a bird whose answer to x is M (B x M).',
+        'B x M = C B M x, so M (B x M) = M (C B M x) = B M (C B M) x.',
+        'B M (C B M).'
+      ] },
+    { id: 's-turing', ch: 'summit', target: 'U',
+      flavor: 'Named for Alan Turing. Called x and y in turn, it ends with y’s answer to xxy.',
+      hints: [
+        'y (x x y): the x x part suggests a Lark.',
+        'L a b = a (b b). What if a is an Owl?',
+        'L O x y = O (x x) y = y (x x y).'
+      ] },
+    { id: 's-turingsage', ch: 'summit', title: 'Turing’s Sage', allowed: ['U'],
+      goal: [['?x', 'x(?x)']], cand: 'θ',
+      flavor: 'Using only the Turing bird, show how to locate a sage: a bird θ with θ x = x (θ x).',
+      hints: [
+        'U x y = y (x x y). What if x is the Turing bird itself?',
+        'U U y = y (U U y).',
+        'U U.'
+      ] },
+    { id: 's-larksage', ch: 'summit', title: 'A Lark’s Sage', allowed: ['S', 'L'],
+      goal: [['?x', 'x(?x)']], cand: 'θ',
+      flavor: 'With only Starlings and Larks, show how to locate a sage.',
+      hints: [
+        'L x (L x) = x (L x (L x)). So L x (L x) is a bird x is fond of.',
+        'Now you need a bird whose answer to x is L x (L x).',
+        'S L L x = L x (L x).'
+      ] },
+
+    /* ---------------- Jay Ridge ---------------- */
+    { id: 'j-jay', ch: 'ridge', target: 'J',
+      flavor: 'Called x, y, z and w in turn, the Jay ends with xy’s answer to xwz. This one takes many steps.',
+      hints: [
+        'Work backwards. x y (x w z) is an Eagle pattern: E x y x w z, with E = B (B B B).',
+        'Move z and w into place: E x y x w z = C (E x y x) z w. And E x y x = C (E x) x y.',
+        'C (E x) x = W (B C E) x, so J x y = C (W (B C E) x y), which gives J = B (B C) (W (B C (B (B B B)))).'
+      ] },
+    { id: 'j-thrush', ch: 'ridge', title: 'Thrush from the Jay', target: 'T', allowed: ['J', 'I'],
+      flavor: 'With just the Jay and the Identity bird, show how to locate a Thrush.',
+      hints: [
+        'J x y z w = x y (x w z). What if x is the Identity bird?',
+        'J I y z w = y (w z).',
+        'J I I z w = w z.'
+      ] },
+    { id: 'j-robin', ch: 'ridge', title: 'Robin from the Jay', target: 'R', allowed: ['J', 'I', 'T'],
+      flavor: 'Show how to locate a Robin using only the Jay, the Identity bird and the Thrush.',
+      hints: [
+        'Call the Thrush to the Jay first.',
+        'J T x y z = T x (T z y).',
+        'T x (T z y) = T z y x = y z x.'
+      ] },
+    { id: 'j-quixotic', ch: 'ridge', title: 'Quixotic from the Jay', target: 'Q1', allowed: ['J', 'I'],
+      flavor: 'A small one: show how to locate a Quixotic bird.',
+      hints: [
+        'You have already seen J I in the Thrush puzzle.',
+        'J I x y z = I x (I z y).',
+        'J I.'
+      ] },
+    { id: 'j-cardinal', ch: 'ridge', title: 'Cardinal from the Jay', target: 'C', allowed: ['J', 'I', 'T', 'R'],
+      flavor: 'Show how to locate a Cardinal using only the Jay, the Identity bird, the Thrush and the Robin.',
+      hints: [
+        'In Thrush Thicket, a Cardinal was located using only Robins.',
+        'Try a few Robins in a row.',
+        'R R R.'
+      ] },
+    { id: 'j-bluebird', ch: 'ridge', title: 'Bluebird from the Jay', target: 'B', allowed: ['J', 'I', 'T', 'R', 'C', 'Q1'],
+      flavor: 'The last puzzle: show how to locate a Bluebird using only the birds listed.',
+      hints: [
+        'x (y z) = Q1 x z y. So B x = C (Q1 x).',
+        'You need a bird whose answer to x is C (Q1 x). Q1 C x Q1 = C (Q1 x).',
+        'Q1 C x Q1 is a Robin pattern: R Q1 (Q1 C) x.'
+      ] }
+  ];
+
+  G.FTB = G.FTB || {};
+  G.FTB.CHAPTERS = CHAPTERS;
+  G.FTB.PUZZLES = PUZZLES;
+  if (typeof module !== 'undefined') module.exports = { CHAPTERS, PUZZLES };
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+  <script>
+/* For the Birds — one epigraph per puzzle, shown in the puzzle pane between the goal and the
+ * birds you may use. Keyed by puzzle id. In both fields, *…* is italic; in `text`, \n is a line
+ * break. `verse: true` marks poetry and lyrics, whose wrapped lines get a hanging indent.
+ */
+(function (G) {
+  'use strict';
+  const EPIGRAPHS = {
+    /* ---------------- Starling Meadow ---------------- */
+    'm-identity': { text: 'I am what I am, and that’s all that I am: I’m Popeye the Sailor Man.',
+      by: 'Popeye the Sailor Man' },
+    'm-mocking': { verse: true, text: 'O wad some Pow’r the giftie gie us\nTo see oursels as ithers see us!',
+      by: 'Robert Burns, “To a Louse” (1786)' },
+    'm-thrush': { text: 'One must always invert.',
+      by: 'Carl Gustav Jacob Jacobi' },
+    'm-bluebird': { verse: true, text: 'It’s all about the he-says she-says [*expletive*].',
+      by: 'Limp Bizkit, “Break Stuff” (1999)' },
+    'm-warbler': { text: 'It is not a thrush at all, but a warbler. I gather from the books that its song is protracted and full rather than melodious—a capricious, long-continued warble, doubling and redoubling.',
+      by: 'John Burroughs, *Birds and Poets* (1877)' },
+
+    /* ---------------- Bluebird Hollow ---------------- */
+    'h-dove': { verse: true, text: 'A time for peace—I swear it’s not too late.',
+      by: 'The Byrds, “Turn! Turn! Turn!” (1965)' },
+    'h-blackbird': { verse: true, text: 'The river is moving.\nThe blackbird must be flying.',
+      by: 'Wallace Stevens, “Thirteen Ways of Looking at a Blackbird” (1917)' },
+    'h-eagle': { text: 'There is a Catskill eagle in some souls that can alike dive down into the blackest gorges, and soar out of them again.',
+      by: 'Herman Melville, *Moby-Dick* (1851)' },
+    'h-bunting': { verse: true, text: 'They also serve who only stand and wait.',
+      by: 'John Milton, Sonnet 19 (1673)' },
+    'h-dickcissel': { text: '“Well, shall we go?”\n“Yes, let’s go.”\n*They do not move.*',
+      by: 'Samuel Beckett, closing lines of *Waiting for Godot* (1952)' },
+    'h-becard': { verse: true, text: 'She swallowed the bird to catch the spider\nThat wriggled and jiggled and tickled inside her;\nShe swallowed the spider to catch the fly;\nBut I don’t know why she swallowed a fly.',
+      by: 'nursery rhyme' },
+    'h-dovekie': { text: 'When you come to a fork in the road, take it.',
+      by: 'Yogi Berra' },
+
+    /* ---------------- Thrush Thicket ---------------- */
+    't-robin': { text: 'A wise soul, wanting to be above other people, talks to them from below and to guide them follows them.',
+      by: 'Lao Tzu, *Tao Te Ching*, trans. Ursula K. Le Guin' },
+    't-cardinal': { text: 'Knowing how to dissimulate is the knowledge of kings.',
+      by: 'Jean Desmarets de Saint-Sorlin, *Mirame* (1639; often attributed to its patron, Richelieu)' },
+    't-finch': { text: 'Backward ran sentences until reeled the mind.',
+      by: 'Wolcott Gibbs on *Time*’s house style (1936)' },
+    't-vireo': { verse: true, text: 'Upon the lofty elm-tree sprays\nThe vireo rings the changes sweet.',
+      by: 'Henry David Thoreau, *Excursions* (1863)' },
+    't-queer': { text: 'Come out, come out, wherever you are.',
+      by: 'Glinda, the Good Witch of the North, in *The Wizard of Oz* (1939)' },
+    't-quirky': { verse: true, text: 'Sing your own special song.',
+      by: 'Cass Elliot, “Make Your Own Kind of Music” (1969)' },
+    't-quixotic': { text: 'All things having to do with knights errant appear to be chimerical, foolish, senseless, and turned inside out.',
+      by: 'Miguel de Cervantes, *Don Quixote* (1605)' },
+    't-quizzical': { text: 'Not all so easy, are they, you smart-arses?',
+      by: 'Jeremy Paxman, hosting *University Challenge*' },
+    't-quacky': { text: '“I know what ‘it’ means well enough, when I find a thing,” said the Duck: “it’s generally a frog or a worm. The question is, what did the archbishop find?”',
+      by: 'Lewis Carroll, *Alice’s Adventures in Wonderland* (1865)' },
+    't-cstar': { text: 'Business in the front, party in the back.',
+      by: 'proverb' },
+    't-rstar': { verse: true, text: 'At the still point, there the dance is.',
+      by: 'T. S. Eliot, *Four Quartets*, “Burnt Norton” (1936)' },
+
+    /* ---------------- Warbler Wetlands ---------------- */
+    'w-lark': { text: 'I always like to hear a man talk about himself, because then I never hear anything but good.',
+      by: 'Will Rogers' },
+    'w-converse': { text: 'Two can play at that game.',
+      by: 'chestnut' },
+    'w-humming': { verse: true, text: 'One longing, ling’ring look behind.',
+      by: 'Thomas Gray, “Elegy Written in a Country Churchyard” (1751)' },
+    'w-goldfinch': { text: 'I read a book twice as fast as anybody else. First, I read the beginning, and then I read the ending, and then I start in the middle and read toward whatever end I like best.',
+      by: 'Gracie Allen' },
+    'w-starling': { verse: true, text: 'I weary for desires never guessed,\nFor alien passions, strange imaginings,\nTo be some other person for a day.',
+      by: 'Amy Lowell, “The Starling” (1912)' },
+    'w-phoenix': { verse: true, text: 'So they loved, as love in twain\nHad the essence but in one;\nTwo distincts, division none.',
+      by: 'William Shakespeare, “The Phoenix and the Turtle” (1601)' },
+    'w-psi': { text: 'Who chases two rabbits catches neither.',
+      by: 'classical proverb' },
+    'w-owl': { text: 'The only simplicity for which I would give a straw is that which is on the other side of the complex.',
+      by: 'Oliver Wendell Holmes, Jr.' },
+
+    /* ---------------- Sage Summit ---------------- */
+    's-ego': { verse: true, text: 'I celebrate myself, and sing myself.',
+      by: 'Walt Whitman, “Song of Myself” (1855)' },
+    's-agree': { verse: true, text: 'Something there is that doesn’t love a wall.',
+      by: 'Robert Frost, “Mending Wall” (1914)' },
+    's-sage': { text: 'Y ask Y.',
+      by: 'profound Budweiser commercial' },
+    's-turing': { text: 'It might have been arranged that all numbers meaning operations should have appeared on some separate portion of the engine from that which presents numerical quantities; but the present mode is in some cases more simple, and offers in reality quite as much distinctness when understood.',
+      by: 'Ada Lovelace, notes on Menabrea’s “Sketch of the Analytical Engine” (1843)' },
+    's-turingsage': { verse: true, text: 'Rose, O pure contradiction, joy of being\nNo one’s sleep under so many lids.',
+      by: 'Rainer Maria Rilke, self-composed epitaph (1926)' },
+    's-larksage': { verse: true, text: 'Higher still and higher\nFrom the earth thou springest\nLike a cloud of fire.',
+      by: 'Percy Bysshe Shelley, “To a Skylark” (1820)' },
+
+    /* ---------------- Jay Ridge ---------------- */
+    'j-jay': { text: 'Yes, sir, a jay is everything that a man is.',
+      by: 'Mark Twain, “Jim Baker’s Blue-Jay Yarn,” *A Tramp Abroad* (1880)' },
+    'j-thrush': { verse: true, text: 'That’s the wise thrush; he sings each song twice over,\nLest you should think he never could recapture\nThe first fine careless rapture!',
+      by: 'Robert Browning, “Home-Thoughts, from Abroad” (1845)' },
+    'j-robin': { verse: true, text: 'I dreaded that first Robin, so,\nBut He is mastered, now.',
+      by: 'Emily Dickinson, no. 348 (1862)' },
+    'j-quixotic': { text: '“Brother, if you have anything to say to us say it quickly … unless indeed it is short enough to be said in two words.”\n“I will say it in one,” replied Don Quixote.',
+      by: 'Miguel de Cervantes, *Don Quixote* (1605)' },
+    'j-cardinal': { verse: true, text: 'In likewise now the same\nCardinal is promoted,\nYet with lewd conditions quoted.',
+      by: 'John Skelton, “Why Come Ye Not to Court?” (1522)' },
+    'j-bluebird': { verse: true, text: 'I tried so hard and got so far\nBut in the end …',
+      by: 'Linkin Park, “In the End” (2000)' }
+  };
+
+  G.FTB = G.FTB || {};
+  G.FTB.EPIGRAPHS = EPIGRAPHS;
+  if (typeof module !== 'undefined') module.exports = { EPIGRAPHS };
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+  <script>
+/* For the Birds — tiny procedural pixel-art birds (16×16, SVG, no images). */
+(function (G) {
+  'use strict';
+  const N = 16;
+  const OUTLINE = '#2a275f';
+  const cache = new Map();
+  // the six stripes of the rainbow flag, softened a touch to sit with the pastel palette; second row for wings
+  const RAINBOW = [['#e8505b', '#f39a3c', '#f6d34a', '#4caf6a', '#4a78c9', '#8a5cc2'],
+                   ['#c23a45', '#d67d22', '#d9b52e', '#368f53', '#365fa8', '#6c43a1']];
+  const RAINBOW_ROWS = [3, 5, 7, 9, 11, 16];   // stripe i covers rows below RAINBOW_ROWS[i] (from the crest at row 1 down)
+
+  const inEll = (x, y, cx, cy, rx, ry) => ((x + 0.5 - cx) / rx) ** 2 + ((y + 0.5 - cy) / ry) ** 2 <= 1;
+
+  function grid(p, locked) {
+    const g = Array.from({ length: N }, () => Array(N).fill(null));
+    const set = (x, y, v) => { if (x >= 0 && y >= 0 && x < N && y < N) g[y][x] = v; };
+    const body = (x, y) => inEll(x, y, 7.4, 10.2, 5.4, 3.9) || inEll(x, y, 10.2, 6.4, 3.5, 3.4);
+
+    // tail
+    const tails = {
+      short: [[2, 9], [1, 9], [1, 8], [2, 10]],
+      long: [[2, 9], [1, 9], [0, 8], [1, 8], [2, 10], [0, 9]],
+      fan: [[2, 9], [1, 8], [0, 7], [1, 9], [0, 9], [1, 10], [0, 10], [2, 10]]
+    };
+    for (const [x, y] of tails[p.tail || 'short']) set(x, y, 'w');
+
+    // body, belly, cap, wing
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      if (!body(x, y)) continue;
+      let v = 'b';
+      if (p.c && y <= 4 && x >= 7) v = 'c';
+      if (inEll(x, y, 10.3, 10.6, 3.1, 2.6)) v = 'h';
+      if (inEll(x, y, 6.3, 10.0, 3.6, 2.2)) v = 'w';
+      set(x, y, v);
+    }
+    // wing bars / speckles / stripes
+    if (p.bars) { set(5, 10, 'x'); set(7, 10, 'x'); set(6, 11, 'x'); }
+    if (p.speck) {
+      const pts = p.speckOn === 'h' ? [[10, 10], [12, 11], [9, 12], [11, 12]] : [[5, 8], [8, 7], [3, 10], [9, 9], [11, 11]];
+      for (const [x, y] of pts) if (g[y][x]) set(x, y, 's');
+    }
+    if (p.stripe) { set(9, 5, 'r'); set(10, 5, 'r'); }
+    if (p.bib) { set(12, 9, 'i'); set(11, 9, 'i'); set(12, 8, 'i'); }
+
+    // crest
+    const crests = {
+      tuft: [[9, 2], [10, 1], [10, 2]],
+      spike: [[9, 2], [10, 2], [10, 1], [11, 2], [9, 1], [8, 2]],
+      ears: [[7, 3], [7, 2], [12, 2], [12, 3]],
+      flame: [[9, 2], [10, 1], [10, 2], [11, 0], [11, 1], [8, 1]],
+      curl: [[10, 2], [10, 1], [9, 0], [8, 0]],
+      trident: [[8, 2], [10, 1], [10, 2], [12, 2], [8, 1], [12, 1]]
+    };
+    if (p.crest) for (const [x, y] of crests[p.crest]) set(x, y, p.c && p.crest !== 'ears' ? 'c' : 'b');
+
+    // beak
+    const beaks = {
+      short: [[14, 6], [14, 7]],
+      hook: [[14, 6], [15, 7], [14, 7]],
+      long: [[14, 6], [15, 6], [14, 7], [15, 7]],
+      needle: [[14, 7], [15, 7]]
+    };
+    for (const [x, y] of beaks[p.beak || 'short']) set(x, y, 'k');
+
+    // outline (4-neighbor)
+    const solid = (x, y) => x >= 0 && y >= 0 && x < N && y < N && g[y][x] && g[y][x] !== 'o';
+    const out = [];
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      if (g[y][x]) continue;
+      if (solid(x - 1, y) || solid(x + 1, y) || solid(x, y - 1) || solid(x, y + 1)) out.push([x, y]);
+    }
+    for (const [x, y] of out) {
+      // keep beaks crisp: don't outline pixels that only touch the beak
+      const nb = [[x - 1, y], [x + 1, y], [x, y - 1], [x, y + 1]].filter(([a, b]) => solid(a, b));
+      if (nb.every(([a, b]) => g[b][a] === 'k')) continue;
+      g[y][x] = 'o';
+    }
+
+    // face: eye, eye ring, mask, blush
+    if (!locked) {
+      if (p.mask) { set(13, 7, 'm'); set(12, 7, 'm'); set(13, 6, 'm'); }
+      if (p.ring) { set(10, 5, 'g'); set(12, 5, 'g'); }
+      set(11, 5, 'e'); set(11, 4, p.ring ? 'g' : g[4][11]);
+      set(11, 7, 'p');
+    } else {
+      set(11, 5, 'q');
+    }
+    // legs
+    set(7, 14, 'l'); set(10, 14, 'l');
+    return g;
+  }
+
+  function svg(sym, opts = {}) {
+    const locked = !!opts.locked;
+    const key = sym + '|' + (locked ? 1 : 0);
+    if (cache.has(key)) return cache.get(key);
+    const bird = G.FTB.Engine.bird(sym);
+    const p = (bird && bird.sp) || { b: '#ccc', h: '#eee', w: '#aaa', k: '#f2b23e' };
+    const g = grid(p, locked);
+    const pal = locked
+      ? { b: '#c9cdd6', h: '#d9dce3', w: '#b4b9c4', c: '#b4b9c4', x: '#c9cdd6', s: '#c9cdd6', r: '#c9cdd6', i: '#b4b9c4', k: '#b4b9c4', o: '#8a93a3', l: '#a3abb8', q: '#8a93a3' }
+      : { b: p.b, h: p.h || p.b, w: p.w || p.b, c: p.c || p.b, x: p.bars || '#fff', s: p.speck || p.w, r: p.stripe, i: p.bib,
+          k: p.k || '#f2b23e', o: OUTLINE, e: '#1d1b3f', g: p.ring || '#fff', m: p.mask, p: '#f4a3b4', l: '#c9861b' };
+    // rainbow plumage: every feather pixel takes the color of its row's stripe (the wing a shade darker)
+    const rainbow = p.rainbow && !locked;
+    const fill = (v, y) => {
+      if (rainbow && 'bchw'.includes(v)) {
+        const i = RAINBOW_ROWS.findIndex(r => y < r);
+        return RAINBOW[v === 'w' ? 1 : 0][i < 0 ? RAINBOW[0].length - 1 : i];
+      }
+      return pal[v];
+    };
+    let rects = '';
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      const v = g[y][x]; if (!v || !pal[v]) continue;
+      rects += '<rect' + (v === 'o' && !locked ? ' class="o"' : '') + ' x="' + x + '" y="' + y + '" width="1.02" height="1.02" fill="' + fill(v, y) + '"/>';
+    }
+    const flip = p.flip && !locked ? ' transform="translate(16 0) scale(-1 1)"' : '';
+    const s = '<svg class="sprite' + (locked ? ' lk' : '') + '" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true"><g' + flip + '>' + rects + '</g></svg>';
+    cache.set(key, s);
+    return s;
+  }
+
+  G.FTB = G.FTB || {};
+  G.FTB.Sprites = { svg };
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+  <script>
+/* For the Birds — the game shell: state, views, the uiua-style editor, tooltips. */
+/* Player-facing vocabulary: see the glossary in engine.js. */
+(function () {
+  'use strict';
+  const { Engine: E, BIRDS, FAMILIES, CHAPTERS, PUZZLES, EPIGRAPHS, Sprites } = window.FTB;
+  E.setBirds(BIRDS);
+
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  const esc = E.esc;
+  const KEY = 'for-the-birds.v1';
+  const COARSE = matchMedia('(pointer: coarse)').matches;
+  const MAC = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
+
+  const DEFAULT_NB = '# Your notebook: try out any bird at all.\n# Lowercase letters are wildcards: each stands for any bird.\nS K K x\nB x y z\nK x (M M)\n';
+  const EXAMPLES = [
+    { id: 'ex-id', name: 'Identity, two ways', code: '# S K followed by any bird is an Identity bird\nS K K x\nS K S x\nI x\n' },
+    { id: 'ex-forget', name: 'Kestrels drop a bird', code: 'K x y\nK K x y z\nK x (K y z)\n' },
+    { id: 'ex-mock', name: 'A Mockingbird called to itself', code: '# This never settles\nM M\n# The Kestrel’s answer to x drops it\nK x (M M)\n' },
+    { id: 'ex-comp', name: 'Composition', code: 'B x y z\nB (B x) y z\nB B B x y z w\n' },
+    { id: 'ex-perm', name: 'Rearranging birds', code: 'B B T x y z\nR R R x y z\nC (T x) y z\n' },
+    { id: 'ex-fond', name: 'Fond of a Kestrel', code: '# A bird the Kestrel is fond of answers with itself, whatever it hears of\nM (B K M) y\nM (B K M) y z w\n' },
+    { id: 'ex-sage', name: 'A sage', code: '# A sage, hearing of x, answers with a bird x is fond of\nB M (C B M) x\n' }
+  ];
+
+  /* ---------------------------------------------------------------- state */
+  function defaults() {
+    return { solved: {}, hints: {}, drafts: {}, cur: PUZZLES[0].id, view: 'puzzles', nb: DEFAULT_NB, nbSel: 'mine',
+      settings: { sound: true, longTrace: false, palette: true, theme: 'auto' }, intro: false };
+  }
+  let S = defaults();
+  try {
+    const saved = JSON.parse(localStorage.getItem(KEY) || '{}');
+    S = Object.assign(S, saved, { settings: Object.assign(defaults().settings, saved.settings || {}) });
+    if (!['puzzles', 'notebook', 'field-guide'].includes(S.view)) S.view = 'puzzles';   // e.g. a view renamed since it was saved
+  } catch (e) { /* fresh start */ }
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* private mode */ } };
+
+  const P = id => PUZZLES.find(p => p.id === id);
+  const CH = id => CHAPTERS.find(c => c.id === id);
+  const chIndex = id => CHAPTERS.findIndex(c => c.id === id);
+  const inCh = id => PUZZLES.filter(p => p.ch === id);
+  const isSolved = p => S.solved[p.id] != null;
+  const solvedIn = id => inCh(id).filter(isSolved).length;
+  const title = p => p.title || E.bird(p.target).name;
+  const pnum = p => PUZZLES.indexOf(p) + 1;
+  /* A link to a puzzle. A plain #p= link: the hashchange handler closes any open modal and goes
+     there, and it can also be opened in a new tab. */
+  const puzzleLink = (q, html) => '<a class="plink" href="#p=' + q.id + '">' + html + '</a>';
+
+  const PRIMITIVES = ['S', 'K'];
+  const LOCATABLE = new Set(PUZZLES.map(p => p.target).filter(Boolean));
+  function locatedSet() {
+    const s = new Set();
+    for (const p of PUZZLES) if (p.target && isSolved(p)) s.add(p.target);
+    return s;
+  }
+  /* Every puzzle is open. A puzzle may use S, K and the answers to all earlier puzzles,
+     never its own target. "Rebuild X from only Y" puzzles name their own smaller set. */
+  function allowedFor(p) {
+    let a = p.allowed ? [...p.allowed] : [...PRIMITIVES];
+    if (!p.allowed) for (const q of PUZZLES.slice(0, PUZZLES.indexOf(p))) if (q.target && !a.includes(q.target)) a.push(q.target);
+    return a.filter(s => s !== p.target && !(p.exclude || []).includes(s));
+  }
+  const parseT = s => E.parse(E.tokenize(s)).term;
+  function goalOf(p) {
+    if (p.goal) return p.goal.map(([l, r]) => [parseT(l), parseT(r)]);
+    const { lhs, rhs } = E.ruleTerms(p.target, E.HOLE);
+    // a self-referential rule (the Sage's Yx = x(Yx)) refers to the bird being built
+    const self = t => t.t === 1 && t.n === p.target ? E.HOLE : t.t === 2 ? E.A(self(t.f), self(t.x)) : t;
+    return [[lhs, self(rhs)]];
+  }
+  const candSym = p => p.cand || p.target;
+  /* "a Bluebird", "an Identity bird", "a sage": a kind of bird, named with its article */
+  const KIND_BIRD = new Set(['I', 'Q1', 'Q2', 'Q3', 'Q4', 'Ψ', 'U']);
+  function aKind(sym) {
+    const name = sym === 'Y' ? 'sage' : E.bird(sym).name + (KIND_BIRD.has(sym) ? ' bird' : '');
+    return (/^[AEIOU]/i.test(name) ? 'an ' : 'a ') + name;
+  }
+  const holeHTML = p => '<span class="hole" data-hole="1" data-sym="' + esc(candSym(p)) + '">' + E.symHTML(candSym(p)) + '</span>';
+  const glyph = (sym, cls = '') => E.birdSpan(sym, cls ? ' ' + cls : '');
+  function ruleHTML(sym) {
+    const { lhs, rhs } = E.ruleTerms(sym);
+    return E.showHTML(lhs) + ' <span class="eqs">=</span> ' + E.showHTML(rhs);
+  }
+  /* color stray bird letters inside prose (hints, notes) */
+  function prose(text) {
+    return esc(text).replace(/(^|[\s(=])([A-Z][0-9*']?)(?=[\s).,;:]|$)/g, (m, pre, sym) =>
+      E.bird(sym) ? pre + glyph(sym) : m);
+  }
+
+  /* ---------------------------------------------------------------- sound */
+  let actx = null;
+  function sfx(kind) {
+    if (!S.settings.sound) return;
+    try {
+      actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+      const t = actx.currentTime + 0.01;
+      const notes = kind === 'win' ? [[784, 0], [988, 0.08], [1175, 0.16], [1568, 0.26]]
+        : kind === 'err' ? [[262, 0], [196, 0.1]] : [[1320, 0]];
+      for (const [f, d] of notes) {
+        const o = actx.createOscillator(), g = actx.createGain();
+        o.type = kind === 'err' ? 'triangle' : 'square';
+        o.frequency.setValueAtTime(f, t + d);
+        if (kind === 'win') o.frequency.exponentialRampToValueAtTime(f * 1.25, t + d + 0.07);
+        g.gain.setValueAtTime(0.0001, t + d);
+        g.gain.exponentialRampToValueAtTime(kind === 'tick' ? 0.02 : 0.045, t + d + 0.012);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + d + (kind === 'win' && d > 0.2 ? 0.3 : 0.12));
+        o.connect(g).connect(actx.destination);
+        o.start(t + d); o.stop(t + d + 0.35);
+      }
+    } catch (e) { /* no audio */ }
+  }
+
+  /* -------------------------------------------------------------- tooltip */
+  const tip = $('#tooltip');
+  let tipTimer = 0;
+  function birdTip(sym, ctx) {
+    const b = E.bird(sym);
+    if (!b) return '';
+    const more = ctx === 'pal' ? (COARSE ? 'Tap to insert' : 'Click to insert · Shift+click for the field guide')
+      : '';
+    return '<div class="tt-head">' + glyph(sym, 'big') + '<span class="tt-name">' + esc(b.name.toLowerCase()) + '</span></div>' +
+      '<div class="tt-rule code">' + ruleHTML(sym) + '</div>' +
+      '<div class="tt-desc">' + esc(b.desc) + '</div>' +
+      (more ? '<div class="tt-more">' + more + '</div>' : '');
+  }
+  function showTip(anchor, html) {
+    if (!html) return hideTip();
+    clearTimeout(tipTimer);
+    tip.innerHTML = html; tip.hidden = false;
+    const r = anchor.getBoundingClientRect(), tw = tip.offsetWidth, th = tip.offsetHeight;
+    let x = r.left + r.width / 2 - 28, y = r.bottom + 8;
+    if (y + th > innerHeight - 8) y = r.top - th - 8;
+    x = Math.max(8, Math.min(x, innerWidth - tw - 8));
+    tip.style.left = x + 'px'; tip.style.top = Math.max(8, y) + 'px';
+  }
+  function hideTip() { tip.hidden = true; }
+  function tipFor(el) {
+    if (el.dataset.err) return '<div class="tt-head"><span class="tt-bad">✕</span><span class="tt-name">error</span></div><div class="tt-desc">' + esc(el.dataset.err) + '</div>';
+    if (el.dataset.hole) return '<div class="tt-head">' + '<span class="hole big">' + E.symHTML(el.dataset.sym || el.textContent) + '</span><span class="tt-name">your bird</span></div><div class="tt-desc">The bird you’re looking for. Whatever you write in the editor stands in for it.</div>';
+    if (el.dataset.var) return '<div class="tt-head"><span class="v big">' + esc(el.dataset.var) + '</span><span class="tt-name">wildcard</span></div><div class="tt-desc">Stands for any bird. The same letter means the same bird wherever it appears.</div>';
+    if (el.dataset.b) return birdTip(el.dataset.b, el.closest('.ed-pal') ? 'pal' : '');
+    if (el.dataset.tip) return '<div class="tt-desc">' + esc(el.dataset.tip) + '</div>';
+    return '';
+  }
+  document.addEventListener('mouseover', e => {
+    if (COARSE) return;
+    const el = e.target.closest('[data-b],[data-err],[data-hole],[data-tip]');
+    if (!el || el.closest('.ed-hl')) { if (!e.target.closest('.ed-ta')) hideTip(); return; }
+    showTip(el, tipFor(el));
+  });
+  document.addEventListener('scroll', hideTip, true);
+
+  /* ---------------------------------------------------------------- toast */
+  function toast(msg) {
+    const t = document.createElement('div');
+    t.className = 'toast'; t.textContent = msg;
+    document.body.appendChild(t);
+    setTimeout(() => t.classList.add('out'), 1600);
+    setTimeout(() => t.remove(), 2100);
+  }
+
+  /* ---------------------------------------------------------------- modal */
+  const modal = $('#modal');
+  function openModal(html, cls = '') {
+    hideTip();
+    modal.innerHTML = '<div class="modal-card ' + cls + '" role="dialog" aria-modal="true"><button class="modal-x" data-close aria-label="Close">×</button>' + html + '</div>';
+    modal.hidden = false;
+    document.body.classList.add('modal-open');
+    // focus the main button (so Enter / Space act on it) without scrolling to it: a tall dialog
+    // like the welcome screen must open at its top, not at the button at its foot
+    const f = $('[data-autofocus]', modal) || $('.modal-x', modal);
+    f && f.focus({ preventScroll: true });
+    modal.scrollTop = 0; modal.firstChild.scrollTop = 0;
+    return modal.firstChild;
+  }
+  function closeModal() { modal.hidden = true; modal.innerHTML = ''; document.body.classList.remove('modal-open'); }
+  modal.addEventListener('click', e => { if (e.target === modal || e.target.closest('[data-close]')) closeModal(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !modal.hidden) closeModal(); });
+
+  /* ----------------------------------------------------------------- icons */
+  const ICON = {
+    up: '<svg viewBox="0 0 16 16"><path d="M3 10l5-5 5 5" fill="none" stroke="currentColor" stroke-width="2"/></svg>',
+    down: '<svg viewBox="0 0 16 16"><path d="M3 6l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2"/></svg>',
+    gear: '<svg viewBox="0 0 16 16"><path fill="currentColor" d="M7 1h2l.4 2 1.3.6 1.7-1.2 1.4 1.4-1.2 1.7.6 1.3 2 .4v2l-2 .4-.6 1.3 1.2 1.7-1.4 1.4-1.7-1.2-1.3.6L9 15H7l-.4-2-1.3-.6-1.7 1.2-1.4-1.4 1.2-1.7-.6-1.3L1 9V7l2-.4.6-1.3-1.2-1.7 1.4-1.4 1.7 1.2 1.3-.6zm1 4.5a2.5 2.5 0 100 5 2.5 2.5 0 000-5z"/></svg>',
+    link: '<svg viewBox="0 0 16 16"><path d="M6.5 9.5l3-3M7 4.5l1.2-1.2a2.8 2.8 0 014 4L11 8.5M9 11.5l-1.2 1.2a2.8 2.8 0 01-4-4L5 7.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
+    hint: '<svg viewBox="0 0 16 16"><path fill="currentColor" d="M5 1h6v1h1v1h1v5h-1v1h-1v2H5V9H4V8H3V3h1V2h1zm1 11h4v1H6zm1 2h2v1H7z"/></svg>',
+    prev: '<svg viewBox="0 0 16 16"><path d="M10 3L5 8l5 5" fill="none" stroke="currentColor" stroke-width="2"/></svg>',
+    next: '<svg viewBox="0 0 16 16"><path d="M6 3l5 5-5 5" fill="none" stroke="currentColor" stroke-width="2"/></svg>'
+  };
+
+  /* ------------------------------------------------- the editor component */
+  function makeEditor(host, cfg) {
+    const palHTML = cfg.palette.map(it => {
+      if (it.ins) return '<button class="gl gl-sym" data-ins="' + esc(it.ins) + '" ' + (it.tip ? 'data-tip="' + esc(it.tip) + '"' : '') + '>' + esc(it.label || it.ins) + '</button>';
+      const b = E.bird(it.sym);
+      return '<button class="gl f-' + b.fam + (cfg.labels ? ' labeled' : '') + '" data-b="' + esc(it.sym) + '" data-ins="' + esc(it.sym) + '">' +
+        '<span class="gl-g">' + E.symHTML(it.sym) + '</span>' + (cfg.labels ? '<span class="gl-n">' + esc(b.name.toLowerCase()) + '</span>' : '') + '</button>';
+    }).join('');
+    host.innerHTML =
+      '<div class="ed">' +
+        (cfg.tab ? '<div class="ed-tab">' +
+          '<button class="ed-nav" data-act="prev" aria-label="Previous" ' + (cfg.tab.prevDisabled ? 'disabled' : '') + '>' + ICON.prev + '</button>' +
+          '<label class="ed-sel"><select aria-label="' + esc(cfg.tab.label) + '">' + cfg.tab.options + '</select>' + ICON.down + '</label>' +
+          '<button class="ed-nav" data-act="next" aria-label="Next" ' + (cfg.tab.nextDisabled ? 'disabled' : '') + '>' + ICON.next + '</button>' +
+        '</div>' : '') +
+        '<div class="ed-box">' +
+          '<div class="ed-pal"' + (S.settings.palette ? '' : ' hidden') + '>' + palHTML + '</div>' +
+          '<div class="ed-code">' +
+            '<div class="ed-stack"><div class="ed-hl" aria-hidden="true"></div>' +
+              '<textarea class="ed-ta" spellcheck="false" autocapitalize="' + (cfg.upper ? 'characters' : 'off') + '" autocomplete="off" autocorrect="off" aria-label="Code editor" placeholder="' + esc(cfg.placeholder || '') + '"></textarea></div>' +
+            '<div class="ed-tools">' +
+              '<button data-act="pal" data-tip="Show or hide the bird palette">' + (S.settings.palette ? ICON.up : ICON.down) + '</button>' +
+              (cfg.onHint ? '<button data-act="hint" data-tip="Reveal a hint">' + ICON.hint + '</button>' : '') +
+              '<button data-act="gear" data-tip="Settings">' + ICON.gear + '</button>' +
+              '<button data-act="link" data-tip="Copy a link to this code">' + ICON.link + '</button>' +
+            '</div>' +
+          '</div>' +
+          '<div class="ed-out"><div class="ed-result" aria-live="polite">' + (cfg.result || '') + '</div><button class="btn-run" data-act="run">Try</button></div>' +
+        '</div>' +
+        '<div class="ed-foot"><span>' + (cfg.upper ? 'Click a bird or type its letter; lowercase becomes capitals.' : 'Capitals are birds; lowercase letters are wildcards.') + '</span><span class="kbd-hint">Try with ' + (MAC ? '⌘' : 'Ctrl') + '/Shift + Enter.</span></div>' +
+      '</div>';
+
+    const ta = $('.ed-ta', host), hl = $('.ed-hl', host), res = $('.ed-result', host);
+    let sel = null;
+    const paint = () => { hl.innerHTML = E.highlight(ta.value); };
+    const remember = () => { sel = [ta.selectionStart, ta.selectionEnd]; };
+    ta.value = cfg.value || '';
+    paint();
+
+    /* Undo and redo are the browser's own. To keep its history true, the text is never set from code:
+       every change the editor makes goes through execCommand('insertText'), which the browser records
+       like any other edit. (Setting ta.value directly would wipe the history.)
+       In puzzles, where there are no wildcards, lowercase becomes capitals. Typed or pasted lowercase
+       is caught before it lands and the capitals are inserted in its place, so the history holds only
+       what you see. Touch keyboards are asked for capitals up front (autocapitalize="characters").
+       Whatever still gets through (an input method's composed text, a drop) is capitalized afterwards,
+       which leaves one extra undo step but no broken history. */
+    const typeText = (text, s, e) => {
+      // move the selection only if it must: even a no-op move ends the browser's current typing run
+      if (ta.selectionStart !== s || ta.selectionEnd !== e) ta.setSelectionRange(s, e);
+      return !!document.execCommand && document.execCommand('insertText', false, text);
+    };
+    const inComment = i => ta.value.slice(ta.value.lastIndexOf('\n', i - 1) + 1, i).includes('#');
+    const upper = text => { let out = text; for (const t of E.tokenize(text)) if (t.type === 'var') out = out.slice(0, t.s) + t.text.toUpperCase() + out.slice(t.e); return out; };
+    ta.addEventListener('beforeinput', e => {
+      if (!cfg.upper || (e.inputType !== 'insertText' && e.inputType !== 'insertFromPaste')) return;
+      const text = e.data != null ? e.data : e.dataTransfer ? e.dataTransfer.getData('text/plain') : null;
+      if (!text || inComment(ta.selectionStart)) return;
+      const up = upper(text);
+      if (up === text) return;
+      e.preventDefault();
+      if (!typeText(up, ta.selectionStart, ta.selectionEnd)) { ta.setRangeText(up, ta.selectionStart, ta.selectionEnd, 'end'); changed(); }
+    });
+    function coerce() {
+      if (!cfg.upper) return;
+      const a = ta.selectionStart, b = ta.selectionEnd;
+      let hit = false;
+      for (const t of E.tokenize(ta.value)) if (t.type === 'var') { hit = true; typeText(t.text.toUpperCase(), t.s, t.e) || ta.setRangeText(t.text.toUpperCase(), t.s, t.e); }
+      if (hit) ta.setSelectionRange(a, b);
+    }
+    let coercing = false;
+    const changed = () => { paint(); remember(); if (!tip.hidden) peek(); cfg.onInput && cfg.onInput(ta.value); };
+    ta.addEventListener('input', e => {
+      if (!e.isComposing && !coercing) { coercing = true; coerce(); coercing = false; }
+      changed();
+    });
+    ta.addEventListener('compositionend', () => { coercing = true; coerce(); coercing = false; changed(); });
+    ['keyup', 'click', 'select', 'blur'].forEach(ev => ta.addEventListener(ev, remember));
+    ta.addEventListener('keydown', e => {
+      if (e.key === 'Enter' && (e.ctrlKey || e.metaKey || e.shiftKey)) { e.preventDefault(); api.run(); }
+    });
+
+    // hover over code: peek through the transparent textarea at the highlighted spans. The pointer's
+    // last position is kept so that an open tooltip follows the text under it as the text changes
+    // (B becoming B1 switches it to the Blackbird) without waiting for the mouse to move.
+    let raf = 0, pt = null;
+    function peek() {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => {
+        if (!pt) return;
+        const el = document.elementsFromPoint(pt[0], pt[1])
+          .find(n => n.closest && n.closest('.ed-hl') && (n.dataset.b || n.dataset.err || n.dataset.var));
+        if (el) showTip(el, tipFor(el)); else hideTip();
+      });
+    }
+    ta.addEventListener('mousemove', e => { pt = [e.clientX, e.clientY]; peek(); });
+    ta.addEventListener('mouseleave', () => { pt = null; hideTip(); });
+
+    /* A palette insertion is an ordinary edit too (see above). execCommand needs the textarea focused;
+       on a touch screen, focusing it would pop up the keyboard, so unless it is already open the
+       keyboard is turned off (inputmode="none") for the moment of the insertion. */
+    function insert(text) {
+      const s = sel ? sel[0] : ta.value.length, en = sel ? sel[1] : ta.value.length;
+      const quiet = COARSE && document.activeElement !== ta, mode = ta.inputMode;
+      if (quiet) ta.inputMode = 'none';
+      ta.focus({ preventScroll: true });
+      if (!typeText(text, s, en)) { ta.setRangeText(text, s, en, 'end'); changed(); }
+      if (quiet) { ta.blur(); ta.inputMode = mode; }
+      sel = [s + text.length, s + text.length];
+    }
+
+    host.addEventListener('click', e => {
+      const g = e.target.closest('.gl');
+      if (g) {
+        if (e.shiftKey && g.dataset.b) { showGuide(g.dataset.b); return; }
+        insert(g.dataset.ins);
+        if (COARSE && g.dataset.b) { showTip(g, tipFor(g)); clearTimeout(tipTimer); tipTimer = setTimeout(hideTip, 1600); }
+        return;
+      }
+      const b = e.target.closest('[data-act]');
+      if (!b) return;
+      const act = b.dataset.act;
+      if (act === 'run') api.run();
+      else if (act === 'prev') cfg.tab.onPrev();
+      else if (act === 'next') cfg.tab.onNext();
+      else if (act === 'hint') cfg.onHint();
+      else if (act === 'link') cfg.onLink(ta.value);
+      else if (act === 'gear') openSettings();
+      else if (act === 'pal') {
+        S.settings.palette = !S.settings.palette; save();
+        $('.ed-pal', host).hidden = !S.settings.palette;
+        b.innerHTML = S.settings.palette ? ICON.up : ICON.down;
+      }
+    });
+    if (cfg.tab) $('select', host).addEventListener('change', e => cfg.tab.onChange(e.target.value));
+
+    const api = {
+      get value() { return ta.value; },
+      setResult(html) { res.innerHTML = html; },
+      run() { hideTip(); cfg.onRun(api); },
+      focus() { ta.focus(); }
+    };
+    return api;
+  }
+
+  /* ---------------------------------------------------------- theme */
+  const darkQuery = matchMedia('(prefers-color-scheme: dark)');
+  function applyTheme() {
+    const t = S.settings.theme === 'auto' ? (darkQuery.matches ? 'dark' : 'light') : S.settings.theme;
+    document.documentElement.dataset.theme = t;
+    const meta = $('meta[name="theme-color"]');
+    if (meta) meta.content = t === 'dark' ? '#1c1a3b' : '#fbf3e1';
+    return t;
+  }
+  if (darkQuery.addEventListener) darkQuery.addEventListener('change', () => { if (S.settings.theme === 'auto') applyTheme(); });
+  applyTheme();
+
+  /* ---------------------------------------------------------- settings */
+  function openSettings() {
+    const card = openModal(
+      '<h3 class="m-title">Settings</h3>' +
+      '<div class="label">Theme</div><div class="theme-picker">' + [['auto', 'Auto'], ['light', 'Light'], ['dark', 'Dark']].map(([k, l]) =>
+        '<button data-theme-pick="' + k + '"' + (S.settings.theme === k ? ' class="on"' : '') + '>' + l + '</button>').join('') + '</div>' +
+      '<label class="switch"><input type="checkbox" data-set="sound" ' + (S.settings.sound ? 'checked' : '') + '><span></span> Chirps and blips</label>' +
+      '<label class="switch"><input type="checkbox" data-set="longTrace" ' + (S.settings.longTrace ? 'checked' : '') + '><span></span> Show every step, however long</label>' +
+      '<label class="switch"><input type="checkbox" data-set="palette" ' + (S.settings.palette ? 'checked' : '') + '><span></span> Show the bird palette</label>' +
+      '<hr><button class="btn danger" data-reset>Forget all progress…</button>', 'small');
+    card.addEventListener('click', e => {
+      const b = e.target.closest('[data-theme-pick]'); if (!b) return;
+      S.settings.theme = b.dataset.themePick; save(); applyTheme();
+      $$('[data-theme-pick]', card).forEach(x => x.classList.toggle('on', x === b));
+    });
+    card.addEventListener('change', e => {
+      const k = e.target.dataset.set; if (!k) return;
+      S.settings[k] = e.target.checked; save(); render();
+    });
+    $('[data-reset]', card).addEventListener('click', () => {
+      if (confirm('Erase all progress and start over?')) { localStorage.removeItem(KEY); location.hash = ''; location.reload(); }
+    });
+  }
+
+  /* ---------------------------------------------------------- header */
+  function renderHeader() {
+    const located = [...locatedSet()].length;
+    const solved = PUZZLES.filter(isSolved).length;
+    $('#progress').innerHTML =
+      '<span data-tip="Birds you have located">' + Sprites.svg('M') + located + '/' + LOCATABLE.size + '</span>' +
+      '<span data-tip="Puzzles solved"><b class="pip-ico">★</b>' + solved + '/' + PUZZLES.length + '</span>';
+    $$('.nav button[data-view]').forEach(b => b.classList.toggle('on', b.dataset.view === S.view));
+  }
+
+  /* ---------------------------------------------------------- puzzles */
+  let ED = null;
+  function puzzleOptions(cur) {
+    return CHAPTERS.map((c, i) => {
+      return '<optgroup label="' + esc((i + 1) + ' · ' + c.name) + '">' +
+        inCh(c.id).map(p => '<option value="' + p.id + '"' + (p === cur ? ' selected' : '') + '>' +
+          esc(pnum(p) + '. ' + title(p) + (isSolved(p) ? '  ✓' : '')) + '</option>').join('') + '</optgroup>';
+    }).join('');
+  }
+  function neighbor(p, d) {
+    return PUZZLES[PUZZLES.indexOf(p) + d] || null;
+  }
+  function goPuzzle(id) {
+    S.cur = id; S.view = 'puzzles'; save(); render();
+    const main = $('.pz-main'); if (main && innerWidth < 900) main.scrollIntoView({ block: 'nearest' });
+  }
+
+  function bannerHTML(p) {
+    const ci = chIndex(p.ch), c = CH(p.ch), list = inCh(p.ch);
+    return '<section class="banner">' +
+      '<div class="banner-l"><div class="kicker">Habitat ' + (ci + 1) + ' of ' + CHAPTERS.length + '</div>' +
+      '<h2>' + esc(c.name) + '</h2><p>' + esc(c.blurb) + '</p></div>' +
+      '<div class="pips" role="list">' + list.map(q => {
+        const label = q.target && !q.title ? q.target : '★';
+        return '<button role="listitem" class="pip' + (isSolved(q) ? ' done' : '') + (q === p ? ' cur' : '') + '" data-go="' + q.id + '" data-tip="' + esc(pnum(q) + '. ' + title(q) + (isSolved(q) ? ' — solved' : '')) + '">' + esc(label) + '</button>';
+      }).join('') + '</div>' +
+      '<div class="banner-meta">' + solvedIn(p.ch) + ' / ' + list.length + ' solved</div>' +
+      '</section>';
+  }
+
+  function sideHTML(p) {
+    const done = isSolved(p);
+    const sym = p.target;
+    const nh = S.hints[p.id] || 0;
+    const allowed = allowedFor(p);
+    const goals = goalOf(p).map(([l, r]) =>
+      '<div class="goal-eq code">' + E.showHTML(l, { hole: holeHTML(p) }) + ' <span class="eqs">=</span> ' + E.showHTML(r, { hole: holeHTML(p) }) + '</div>').join('');
+    // the goal's wildcards in order of first appearance: "for any bird x", "for any birds x, y and z"
+    const vars = [];
+    (function walk(t) { if (t.t === 0) { if (!vars.includes(t.n)) vars.push(t.n); } else if (t.t === 2) { walk(t.f); walk(t.x); } })
+      (goalOf(p).reduce((t, [l, r]) => E.A(E.A(t, l), r), E.HOLE));
+    const forAll = 'for any bird' + (vars.length > 1 ? 's ' : ' ') + andList(vars.map(v => '<span class="v">' + esc(v) + '</span>'));
+    return '<div class="card side">' +
+      '<div class="side-top">' +
+        '<div class="portrait' + (done ? ' lit' : '') + '">' + (sym ? Sprites.svg(sym) : Sprites.svg('Y', { locked: !done })) + '</div>' +
+        '<div><div class="kicker">Puzzle ' + pnum(p) + (done ? ' · <span class="ok">solved</span>' : '') + '</div>' +
+        '<h3>' + esc(title(p)) + '</h3>' +
+        (sym ? '<div class="side-sym">' + glyph(sym) + ' <span>' + esc(FAMILIES[E.bird(sym).fam].label.replace(/s$/, '')) + '</span></div>' : '') + '</div>' +
+      '</div>' +
+      '<p class="flavor">' + esc(p.flavor) + '</p>' +
+      '<div class="goal"><div class="label">Goal</div>' +
+        '<div class="goal-text">Find a bird ' + holeHTML(p) + ' so that, ' + forAll + ',</div>' + goals + '</div>' +
+      epigraphHTML(EPIGRAPHS[p.id]) +
+      '<div class="label">Birds you may use <span class="muted">' + allowed.length + '</span></div>' +
+      (allowed.length <= 8
+        ? '<ul class="avail">' + allowed.map(s => '<li>' + glyph(s) + '<span class="avail-name">' + esc(E.bird(s).name) + '</span>' +
+            '<span class="code">' + ruleHTML(s) + '</span></li>').join('') + '</ul>'
+        : '<div class="avail-chips">' + allowed.map(s => glyph(s)).join('') + '</div>' +
+          '<div class="muted small-note">Hover a letter for its rule; click it for the field guide.</div>') +
+      '<div class="label">Hints <span class="muted">' + nh + '/' + p.hints.length + '</span></div>' +
+      '<ol class="hints">' + p.hints.slice(0, nh).map(h => '<li>' + prose(h) + '</li>').join('') + '</ol>' +
+      (nh < p.hints.length ? '<button class="btn ghost small" data-hint>' + (nh ? 'Another hint' : 'Show a hint') + '</button>' : '') +
+      (done ? '<div class="label">Your solution</div><div class="code solution">' + E.showHTML(parseT(S.solved[p.id]) || E.C('I')) + '</div>' : '') +
+    '</div>';
+  }
+
+  /* An epigraph: *…* is italic, and each \n in the text starts a new line; in verse, wrapped lines hang. */
+  function epigraphHTML(ep) {
+    if (!ep) return '';
+    const fmt = s => esc(s).replace(/\*([^*]+)\*/g, '<i>$1</i>');
+    return '<figure class="epigraph' + (ep.verse ? ' verse' : '') + '"><blockquote>' + ep.text.split('\n').map(l => '<span class="ep-line">' + fmt(l) + '</span>').join('') + '</blockquote>' +
+      '<figcaption>' + fmt(ep.by) + '</figcaption></figure>';
+  }
+
+  function revealHint(p) {
+    const n = S.hints[p.id] || 0;
+    if (n >= p.hints.length) { toast('No more hints.'); return; }
+    S.hints[p.id] = n + 1; save();
+    $('.pz-side').innerHTML = sideHTML(p);
+    const last = $('.hints li:last-child');
+    if (last) { last.classList.add('fresh'); last.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
+  }
+
+  function renderPuzzles(view) {
+    let p = P(S.cur);
+    if (!p) p = PUZZLES[0];
+    view.innerHTML = bannerHTML(p) + '<div class="pz-grid"><aside class="pz-side">' + sideHTML(p) + '</aside><div class="pz-main"></div></div>';
+    const allowed = allowedFor(p);
+    const palette = allowed.map(s => ({ sym: s })).concat([{ ins: '(', tip: 'Open a group' }, { ins: ')', tip: 'Close a group' }]);
+    const prev = neighbor(p, -1), next = neighbor(p, 1);
+    ED = makeEditor($('.pz-main', view), {
+      tab: { label: 'Choose a puzzle', options: puzzleOptions(p), prevDisabled: !prev, nextDisabled: !next,
+        onChange: id => goPuzzle(id), onPrev: () => prev && goPuzzle(prev.id), onNext: () => next && goPuzzle(next.id) },
+      palette, labels: palette.length <= 9, upper: true,
+      value: S.drafts[p.id] != null ? S.drafts[p.id] : (S.solved[p.id] || ''),
+      placeholder: (p.target ? 'Show how to locate ' + aKind(p.target) : 'Write your solution') + ' here, e.g. ' + allowed.slice(0, 2).join(' ') + ' …',
+      result: '<div class="muted idle">' + (isSolved(p) ? 'Solved. Try it again to see the steps.' : 'Try your solution to see its steps here.') + '</div>',
+      onInput: v => { S.drafts[p.id] = v; save(); },
+      onRun: ed => runPuzzle(p, ed),
+      onHint: () => revealHint(p),
+      onLink: code => share('p=' + p.id + '&c=' + encodeURIComponent(code))
+    });
+    view.onclick = e => {
+      const go = e.target.closest('[data-go]'); if (go) return goPuzzle(go.dataset.go);
+      if (e.target.closest('[data-hint]')) return revealHint(p);
+      const b = e.target.closest('.avail [data-b], .avail-chips [data-b], .side-sym [data-b]'); if (b) showGuide(b.dataset.b);
+    };
+  }
+
+  /* ------------------------------------------------------------ checking */
+  /* One line per term. On each line the redex about to fire (the bird plus exactly the guests
+     it uses) is tinted and underlined in its bird's color; on the next line, what it became is
+     overlined in the same color, and a thread (drawn by wireTrace) joins the two. A subterm can be
+     both the last step's result and the next step's redex: then it carries both marks. */
+  function traceLines(start, steps, limit, cycle) {
+    const terms = [start, ...steps.map(s => s.t)];
+    const tag = i => !cycle ? '' : i === cycle.from ? 'from' : i === cycle.to ? 'to' : '';
+    const row = (i, joined) => {
+      const c = tag(i);
+      const marks = [];
+      if (i && joined) marks.push({ path: steps[i - 1].path, by: steps[i - 1].by, cls: 'rs', k: i - 1 });
+      if (steps[i]) marks.push({ path: steps[i].path, by: steps[i].by, cls: 'rx', k: i });
+      return '<div class="tr"' + (c ? ' data-cyc="' + c + '"' : '') + '><span class="tr-by">' + (i ? '<span class="arrow">→</span>' : '') + '</span><span class="code">' +
+        E.showHTML(terms[i], { max: 220, marks }) +
+        (c ? '<span class="tr-tag">' + (c === 'from' ? 'loop' : '↺ again') + '</span>' : '') + '</span></div>';
+    };
+    const n = terms.length;
+    let out = '';
+    if (n <= limit + 1) out = terms.map((_, i) => row(i, true)).join('');
+    else {
+      const headN = limit - 2;
+      for (let i = 0; i < headN; i++) out += row(i, true);
+      out += '<div class="tr skip"><span class="tr-by">⋮</span><span>' + (n - headN - 2) + ' more steps</span></div>';
+      out += row(n - 2, false) + row(n - 1, true);
+    }
+    return '<div class="trace"><svg class="tr-wires" aria-hidden="true"></svg>' + out + '</div>';
+  }
+  /* Threads from each redex (bottom of its last line fragment) to its result on the next row (top of
+     the first fragment). Positions come from layout, so they are recomputed whenever the trace changes
+     size: a ResizeObserver covers window resizes, reflowing text, fonts arriving and <details> opening. */
+  function wireTrace(tr) {
+    const svg = tr.querySelector(':scope > .tr-wires'); if (!svg) return;
+    const box = tr.getBoundingClientRect();
+    if (!box.width || !tr.offsetWidth) { svg.innerHTML = ''; return; }
+    const k = box.width / tr.offsetWidth; // undo any transform (e.g. a modal popping in)
+    const r = v => Math.round(v * 10) / 10;
+    let html = '';
+    tr.querySelectorAll('.rs[data-k]').forEach(rs => {
+      const rx = tr.querySelector('.rx[data-k="' + rs.dataset.k + '"]'); if (!rx) return;
+      const a = [...rx.getClientRects()].pop(), b = rs.getClientRects()[0]; if (!a || !b) return;
+      const x1 = (a.left + a.width / 2 - box.left) / k, y1 = (a.bottom - box.top) / k;
+      const x2 = (b.left + b.width / 2 - box.left) / k, y2 = (b.top - box.top) / k;
+      if (y2 <= y1) return;
+      const m = (y2 - y1) / 2, fam = (rx.className.match(/rx-\w+/) || ['rx-x'])[0];
+      html += '<g class="w ' + fam + '"><path d="M' + r(x1) + ' ' + r(y1) + 'C' + r(x1) + ' ' + r(y1 + m) + ' ' + r(x2) + ' ' + r(y2 - m) + ' ' + r(x2) + ' ' + r(y2) +
+        '"/><circle cx="' + r(x1) + '" cy="' + r(y1) + '" r="2"/><circle cx="' + r(x2) + '" cy="' + r(y2) + '" r="2"/></g>';
+    });
+    // a loop: a bracket on the right, from the repeated line back up to the line it repeats
+    const ta = tr.querySelector('.tr[data-cyc="from"] .tr-tag'), tb = tr.querySelector('.tr[data-cyc="to"] .tr-tag');
+    if (ta && tb) {
+      const rows = [...tr.querySelectorAll(':scope > .tr')];
+      const ia = rows.indexOf(ta.closest('.tr')), ib = rows.indexOf(tb.closest('.tr'));
+      let right = 0; const rg = document.createRange();   // the text's own extent, not its (full-width) cell
+      for (const rw of rows.slice(ia, ib + 1)) { rg.selectNodeContents(rw.querySelector('.code')); for (const q of rg.getClientRects()) right = Math.max(right, (q.right - box.left) / k); }
+      const A = ta.getClientRects()[0], B = [...tb.getClientRects()].pop();
+      const ax = (A.right - box.left) / k + 3, ay = (A.top + A.height / 2 - box.top) / k;
+      const bx = (B.right - box.left) / k + 3, by = (B.top + B.height / 2 - box.top) / k;
+      const X = Math.min(right + 14, box.width / k - 2), rad = Math.min(6, (by - ay) / 2);
+      html += '<g class="loop"><path d="M' + r(bx) + ' ' + r(by) + 'H' + r(X - rad) + 'Q' + r(X) + ' ' + r(by) + ' ' + r(X) + ' ' + r(by - rad) +
+        'V' + r(ay + rad) + 'Q' + r(X) + ' ' + r(ay) + ' ' + r(X - rad) + ' ' + r(ay) + 'H' + r(ax) + '"/>' +
+        '<path d="M' + r(ax + 5) + ' ' + r(ay - 4) + 'L' + r(ax) + ' ' + r(ay) + 'L' + r(ax + 5) + ' ' + r(ay + 4) + '"/></g>';
+    }
+    svg.innerHTML = html;
+  }
+  /* Two settled lines that the rules don't show to be the same bird, but that answer alike: when one
+     more call makes them agree, show it as evidence of the twins. */
+  function twinNote(nl, nr) {
+    if (!nl.nf || !nr.nf) return '';
+    const used = E.atoms(nr.final, E.atoms(nl.final)).vars;
+    const u = ['u', 't', 's', 'r', 'q', 'p', 'w', 'v'].find(c => !used.has(c));
+    if (!u) return '';
+    const a = E.normalize(E.A(nl.final, E.V(u))), b = E.normalize(E.A(nr.final, E.V(u)));
+    if (!a.nf || !b.nf || !E.same(a.final, b.final)) return '';
+    const code = t => '<span class="code">' + E.showHTML(t) + '</span>';
+    return '<div class="note">Call any bird <span class="v">' + u + '</span> to each of them: ' + code(E.A(nl.final, E.V(u))) + ' works out to ' + code(a.final) +
+      (b.steps.length ? ', and so does ' + code(E.A(nr.final, E.V(u))) : '') + '. They answer alike, but that doesn’t make them the same bird.</div>';
+  }
+  /* What a detected loop means, in words. */
+  function loopNote(cyc) {
+    const p = cyc.to - cyc.from, n = x => x + ' step' + (x === 1 ? '' : 's');
+    return '<div class="note loop-note"><b>↺ A loop.</b> The line marked <span class="tr-tag">↺ again</span> is exactly the line marked <span class="tr-tag">loop</span>, ' +
+      n(p) + ' earlier. Each step depends only on the line before it, so the steps go around this loop forever. ' +
+      'And since working out the leftmost answer first always settles if anything does, this will never settle.</div>';
+  }
+  (function watchTraces() {
+    const ro = 'ResizeObserver' in window ? new ResizeObserver(es => es.forEach(e => wireTrace(e.target))) : null;
+    const each = (n, f) => { if (n.nodeType !== 1) return; if (n.matches('.trace')) f(n); n.querySelectorAll('.trace').forEach(f); };
+    new MutationObserver(recs => {
+      for (const rec of recs) {
+        if (rec.target.closest && rec.target.closest('.tr-wires')) continue;
+        rec.addedNodes.forEach(n => each(n, t => ro ? ro.observe(t) : requestAnimationFrame(() => wireTrace(t))));
+        if (ro) rec.removedNodes.forEach(n => each(n, t => ro.unobserve(t)));
+      }
+    }).observe(document.body, { childList: true, subtree: true });
+    if (!ro) addEventListener('resize', () => document.querySelectorAll('.trace').forEach(wireTrace));
+    if (document.fonts) document.fonts.ready.then(() => document.querySelectorAll('.trace').forEach(wireTrace));
+  })();
+  function verdict(ok, msg) {
+    return '<div class="verdict ' + (ok ? 'yes' : 'no') + '"><span class="v-ico">' + (ok ? '♪' : '✕') + '</span><span>' + msg + '</span></div>';
+  }
+  function errorList(src, errors) {
+    return errors.map(er => {
+      const line = src.slice(0, er.s).split('\n').length;
+      return verdict(false, '<b>Line ' + line + ':</b> ' + esc(er.msg));
+    }).join('');
+  }
+
+  const andList = xs => xs.length < 2 ? xs.join('') : xs.slice(0, -1).join(', ') + ' and ' + xs[xs.length - 1];
+  /* Why each unavailable bird can't be used, grouped: the bird being built, birds built in a later
+     puzzle, and birds this puzzle's narrower set leaves out. */
+  function strayMessage(p, stray, allowed) {
+    const here = PUZZLES.indexOf(p), parts = [];
+    const builtAt = s => PUZZLES.findIndex(q => q.target === s);
+    const self = stray.filter(s => s === p.target);
+    const later = stray.filter(s => s !== p.target && builtAt(s) > here).sort((a, b) => builtAt(a) - builtAt(b));
+    const left = stray.filter(s => !self.includes(s) && !later.includes(s));
+    if (self.length) parts.push(glyph(self[0]) + ' is the bird you’re looking for, so it can’t appear in your solution.');
+    if (later.length) {
+      const where = later.map(s => { const q = PUZZLES[builtAt(s)]; return puzzleLink(q, pnum(q) + ' (' + esc(title(q)) + ')'); });
+      parts.push(andList(later.map(s => glyph(s))) + (later.length > 1 ? ' aren’t' : ' isn’t') + ' available yet. You’ll locate ' +
+        (later.length > 1 ? 'one of each in puzzles ' : 'one in puzzle ') + andList(where) + '.');
+    }
+    if (left.length) parts.push(andList(left.map(s => glyph(s))) + (left.length > 1 ? ' aren’t' : ' isn’t') + ' available in this puzzle.');
+    return parts.join(' ') + ' Here you may use ' + allowed.map(b => glyph(b)).join(' ') + '.';
+  }
+
+  function runPuzzle(p, ed) {
+    const src = ed.value;
+    /* Report everything wrong at once: spelling and bracket errors from the parser, plus anything
+       that would be rejected later (birds not available here, guests, the “?”), all read straight
+       from the tokens so they show up even when the parse fails. */
+    const toks = E.tokenize(src);
+    const { term, errors } = E.parse(toks);
+    const fail = html => { ed.setResult(html); sfx('err'); };
+    const allowed = allowedFor(p);
+    const problems = errors.length ? [errorList(src, errors)] : [];
+    const uniq = xs => [...new Set(xs)];
+    const stray = uniq(toks.filter(t => t.type === 'bird' && !allowed.includes(t.sym)).map(t => t.sym));
+    if (stray.length) problems.push(verdict(false, strayMessage(p, stray, allowed)));
+    const guests = uniq(toks.filter(t => t.type === 'var').map(t => t.text));
+    if (guests.length) problems.push(verdict(false, 'Wildcards like ' + andList(guests.map(v => '<span class="v">' + esc(v) + '</span>')) +
+      ' can’t be part of your solution. Use only the birds listed.'));
+    if (toks.some(t => t.type === 'hole')) problems.push(verdict(false, 'The “?” stands for the bird you’re looking for, so it can’t appear in your solution.'));
+    if (problems.length) return fail(problems.join(''));
+    if (!term) return fail(verdict(false, 'Nothing to try yet. Write a solution using the palette above.'));
+
+    /* Smullyan's forest: the solution is right only when the rules alone take both sides of the goal
+       to a common line (E.meet). Answering every bird alike (E.equal) is not enough, since different
+       birds may answer alike; it is only used to explain a rejection. */
+    const goal = goalOf(p);
+    const maxSteps = S.settings.longTrace ? 600 : 300;
+    const results = goal.map(([l, r]) => {
+      const L = E.subst(l, term), R = E.subst(r, term);
+      return { L, R, m: E.meet(L, R, { maxSteps }) };
+    });
+    const ok = results.every(r => r.m.result === true);
+    let html = '<div class="tr-head">' + holeHTML(p) + ' <span class="eqs">=</span> <span class="code">' + E.showHTML(term) + '</span></div>';
+    const lim = S.settings.longTrace ? 120 : 14;
+    let why = null;                    // the first side that fails decides the verdict
+    for (const r of results) {
+      const m = r.m, nl = m.na, nr = m.nb;
+      if (m.result === true) {
+        if (m.right.length) html += '<div class="note">Both sides work out to the same line.</div>';
+        html += traceLines(r.L, m.left, lim);
+        if (m.right.length) html += '<div class="note">and the other side:</div>' + traceLines(r.R, m.right, lim);
+        continue;
+      }
+      html += traceLines(r.L, nl.steps, lim, nl.cycle);
+      if (nl.nf && nr.nf) html += '<div class="note"><span class="code">' + E.showHTML(nl.final) + '</span> can’t be worked out any further: no part of it fits a rule’s pattern. ' +
+        'So it can’t be worked out to <span class="code">' + E.showHTML(nr.final) + '</span>, and the rules don’t show that <span class="code">' + E.showHTML(nl.final) + '</span> and <span class="code">' + E.showHTML(nr.final) + '</span> are the same bird.</div>';
+      else if (nl.nf) html += '<div class="note">It settles on <span class="code">' + E.showHTML(nl.final) + '</span>, but the goal wants <span class="code">' + E.showHTML(r.R) + '</span>.</div>';
+      else if (nl.cycle) html += loopNote(nl.cycle);
+      else html += '<div class="note">This never settles' + (nl.blowup ? ' (it keeps growing)' : '') + '.</div>';
+      if (why) continue;
+      if (m.result === null) why = nl.nf || nr.nf ? 'long' : 'unconfirmed';
+      else if (nl.cycle && !nl.nf) why = 'loop';
+      else if (E.equal(r.L, r.R).result === true) { why = 'alike'; html += twinNote(nl, nr); }
+      else why = 'wrong';
+    }
+    if (ok) {
+      html += verdict(true, '<b>That’s it!</b> ' + (p.target ? 'Your bird is ' + esc(aKind(p.target)) + '.' : 'Puzzle solved.'));
+    } else if (why === 'loop') {
+      html += verdict(false, 'Your solution leads into a loop, so it never settles into the shape the goal asks for.');
+    } else if (why === 'long') {
+      html += verdict(false, 'Your solution went on for a very long time without settling. It may be looping.');
+    } else if (why === 'unconfirmed') {
+      html += verdict(false, 'Neither side settles, and no common line turned up within the search limit. There may be one further on.');
+    } else if (why === 'alike') {
+      html += verdict(false, 'The rules don’t show that your bird is ' + (p.target ? esc(aKind(p.target)) : 'the bird the goal asks for') + '. ' +
+        'They would, if birds that answer alike were always the same bird, but in this forest they needn’t be.');
+    } else {
+      html += verdict(false, 'Not quite: the last line doesn’t match the goal.');
+    }
+    ed.setResult(html);
+    if (!ok) { sfx('err'); return; }
+
+    const beforeLocated = locatedSet();
+    const first = !isSolved(p);
+    S.solved[p.id] = src.trim(); delete S.drafts[p.id]; save();
+    sfx('win');
+    $('.pz-side').innerHTML = sideHTML(p);
+    $('.banner').outerHTML = bannerHTML(p);
+    $('select', $('.pz-main')).innerHTML = puzzleOptions(p);
+    const nb = neighbor(p, 1);
+    $('[data-act="next"]', $('.pz-main')).disabled = !nb;
+    renderHeader();
+    const kind = p.target && !beforeLocated.has(p.target) ? 'located' : 'solved';
+    if (first || kind !== 'solved') celebrate(p, kind, term);
+    if (first && PUZZLES.every(isSolved)) finale();
+  }
+
+  /* The finale, after the puzzle that completes the set: one bird card at a time leaps from one of
+     four piles at the top right and bounces along the floor until it leaves the screen. The canvas is
+     never cleared, so every card leaves a trail. A click, a tap or any key ends it. `force` (from the
+     developer hook below) plays it even under reduced motion. */
+  function finale(force) {
+    if (!force && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const dpr = devicePixelRatio || 1, W = innerWidth, H = innerHeight;
+    const cv = document.createElement('canvas');
+    cv.className = 'finale'; cv.width = W * dpr; cv.height = H * dpr;
+    cv.setAttribute('aria-hidden', 'true');
+    document.body.appendChild(cv);
+    const g = cv.getContext('2d'); g.scale(dpr, dpr);
+    const css = getComputedStyle(document.documentElement);
+    const fill = css.getPropertyValue('--cream').trim(), edge = css.getPropertyValue('--line').trim();
+    const CW = Math.round(Math.min(72, W / 7)), CH = Math.round(CW * 1.25), pad = Math.round(CW * 0.12);
+    // one card per bird, drawn once off-screen and stamped onto the canvas every frame
+    const cards = BIRDS.map(b => {
+      const c = document.createElement('canvas'); c.width = CW * dpr; c.height = CH * dpr;
+      const x = c.getContext('2d'); x.scale(dpr, dpr);
+      x.fillStyle = fill; x.strokeStyle = edge; x.lineWidth = 2;
+      x.beginPath(); x.roundRect(1, 1, CW - 2, CH - 2, 6); x.fill(); x.stroke();
+      const img = new Image();
+      img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(Sprites.svg(b.sym).replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" '));
+      return { c, img, draw: () => { x.imageSmoothingEnabled = false; x.drawImage(img, pad, (CH - (CW - 2 * pad)) / 2, CW - 2 * pad, CW - 2 * pad); } };
+    });
+    const piles = [0, 1, 2, 3].map(i => W - (4 - i) * (CW + 10) - 6);
+    let n = 0, card = null, raf = 0, done = false;
+    const launch = () => {
+      if (n >= cards.length) return null;
+      const i = n++;
+      const vx = (2 + Math.random() * 5) * (Math.random() < .5 ? -1 : 1);
+      return { k: cards[i], x: piles[i % 4], y: 12, vx, vy: -Math.random() * 10 };
+    };
+    const stop = e => {
+      if (done) return; done = true; cancelAnimationFrame(raf); cv.remove();
+      removeEventListener('pointerdown', stop, true); removeEventListener('keydown', stop, true);
+      if (e) { e.preventDefault(); e.stopPropagation(); }
+    };
+    let last = 0, acc = 0;
+    const tick = t => {
+      acc += Math.min(100, t - (last || t)); last = t;
+      for (; acc >= 16; acc -= 16) {             // fixed 60-per-second steps, whatever the frame rate
+        if (!card) { card = launch(); if (!card) return; }
+        card.vy += 0.6; card.x += card.vx; card.y += card.vy;
+        if (card.y + CH > H) { card.y = H - CH; card.vy = -card.vy * 0.78; }
+        g.drawImage(card.k.c, Math.round(card.x), Math.round(card.y), CW, CH);
+        if (card.x + CW < 0 || card.x > W) card = null;
+      }
+      raf = requestAnimationFrame(tick);
+    };
+    addEventListener('pointerdown', stop, true); addEventListener('keydown', stop, true);
+    Promise.all(cards.map(k => k.img.decode().then(k.draw, k.draw))).then(() => { if (!done) raf = requestAnimationFrame(tick); });
+  }
+
+  function celebrate(p, kind, term) {
+    const sym = p.target;
+    const kick = { located: 'Bird located', solved: 'Puzzle solved' }[kind];
+    const chDone = solvedIn(p.ch) === inCh(p.ch).length;
+    const next = PUZZLES.slice(PUZZLES.indexOf(p) + 1).find(q => !isSolved(q)) || null;
+    const conf = Array.from({ length: 28 }, (_, i) => '<i style="--x:' + (Math.random() * 100).toFixed(1) + '%;--d:' + (Math.random() * 0.6).toFixed(2) + 's;--c:' +
+      ['#f2b23e', '#3e3a8f', '#e07a92', '#3a9e95', '#7b5cd6', '#fbf3e1'][i % 6] + ';--r:' + (Math.random() * 360 | 0) + 'deg"></i>').join('');
+    const card = openModal(
+      '<div class="confetti" aria-hidden="true">' + conf + '</div>' +
+      '<div class="cel-kicker">' + kick + '</div>' +
+      '<div class="cel-sprite">' + Sprites.svg(sym || 'Y') + '</div>' +
+      '<h3 class="cel-name">' + esc(sym ? E.bird(sym).name : title(p)) + '</h3>' +
+      (sym ? '<div class="code cel-rule">' + ruleHTML(sym) + '</div>' : '') +
+      '<p class="cel-text">' + (kind === 'located' ? 'You showed how to locate one. It’s now marked as located in your field guide.'
+        : solvedIn(p.ch) + ' of ' + inCh(p.ch).length + ' puzzles solved in ' + esc(CH(p.ch).name) + '.') + '</p>' +
+      '<div class="cel-sol"><span class="muted">your solution</span> <span class="code">' + E.showHTML(term) + '</span></div>' +
+      (chDone ? '<p class="cel-extra">Every puzzle in ' + esc(CH(p.ch).name) + ' is solved.</p>' : '') +
+      '<div class="row"><button class="btn ghost" data-close>Stay here</button>' +
+      (next ? '<button class="btn primary" data-autofocus data-next="' + next.id + '">Next: ' + esc(title(next)) + ' →</button>'
+        : '<button class="btn primary" data-autofocus data-view-guide>Open the field guide →</button>') + '</div>', 'celebrate');
+    card.addEventListener('click', e => {
+      const n = e.target.closest('[data-next]');
+      if (n) { closeModal(); goPuzzle(n.dataset.next); }
+      if (e.target.closest('[data-view-guide]')) { closeModal(); setView('field-guide'); }
+    });
+  }
+
+  /* ---------------------------------------------------------- field guide */
+  function renderFieldGuide(view) {
+    const der = locatedSet();
+    view.innerHTML =
+      '<section class="banner"><div class="banner-l"><div class="kicker">Birds of the forest</div><h2>Field Guide</h2>' +
+      '<p>Every kind of bird in the forest. Hover a letter anywhere in the game to read its rule; click a card for the full entry.</p></div>' +
+      '<div class="banner-meta">' + BIRDS.length + ' birds · ' + der.size + ' of ' + LOCATABLE.size + ' located by you</div>' +
+      '<div class="legend">' + Object.entries(FAMILIES).map(([k, f]) => '<span class="chip f-' + k + '" data-tip="' + esc(f.label + ' ' + f.blurb) + '"><i></i>' + esc(f.label) + '</span>').join('') + '</div></section>' +
+      '<div class="field-guide">' + BIRDS.map(b => {
+        const badge = der.has(b.sym) ? '<span class="badge d">located</span>' : PRIMITIVES.includes(b.sym) ? '<span class="badge m">starting</span>' : '';
+        return '<button class="bird-card" data-guide="' + esc(b.sym) + '">' +
+          '<div class="bc-sprite">' + Sprites.svg(b.sym) + '</div>' +
+          '<div class="bc-head">' + glyph(b.sym) + '<span class="bc-name">' + esc(b.name) + '</span></div>' +
+          '<div class="code bc-rule">' + ruleHTML(b.sym) + '</div>' + badge + '</button>';
+      }).join('') + '</div>';
+    view.onclick = e => { const c = e.target.closest('[data-guide]'); if (c) showGuide(c.dataset.guide); };
+  }
+
+  function showGuide(sym) {
+    const b = E.bird(sym);
+    const solvedHere = PUZZLES.filter(p => p.target === sym && isSolved(p));
+    const where = PUZZLES.find(p => p.target === sym);
+    const card = openModal(
+      '<div class="guide">' +
+        '<div class="guide-sprite">' + Sprites.svg(sym) + '</div>' +
+        '<div class="guide-body"><div class="kicker">' + esc(FAMILIES[b.fam].label) + ' · ' + esc(FAMILIES[b.fam].blurb) + '</div>' +
+        '<h3>' + glyph(sym, 'big') + ' ' + esc(b.name) + '</h3>' +
+        '<div class="code guide-rule">' + ruleHTML(sym) + '</div>' +
+        '<p>' + esc(b.desc) + '</p>' +
+        (solvedHere.length ? '<div class="label">How you located one</div>' + solvedHere.map(p =>
+          '<div class="guide-sol">' + puzzleLink(p, pnum(p) + '. ' + esc(title(p))) + '<span class="code">' + E.showHTML(parseT(S.solved[p.id])) + '</span></div>').join('')
+          : '<p class="muted">' + (PRIMITIVES.includes(sym) ? 'One of the two starting birds. Every other kind of bird here can be located using only the Starling and the Kestrel. ' : '') +
+            (where ? 'You can locate one in ' + puzzleLink(where, 'puzzle ' + pnum(where) + ', “' + esc(title(where)) + '.”') : '') + '</p>') +
+        '<div class="row"><button class="btn primary" data-try>Try it in the notebook</button></div>' +
+        '</div></div>', 'wide');
+    $('[data-try]', card).addEventListener('click', () => {
+      const d = E.def(sym);
+      S.nbSel = 'mine';
+      S.nb = S.nb.replace(/\s*$/, '\n') + sym + ' ' + d.params.join(' ') + '\n';
+      closeModal(); setView('notebook');
+      setTimeout(() => ED && ED.run(), 30);
+    });
+  }
+
+  /* ---------------------------------------------------------- notebook */
+  function renderNotebook(view) {
+    const coll = BIRDS.map(b => b.sym);
+    const exs = EXAMPLES;
+    const curEx = exs.find(x => x.id === S.nbSel);
+    if (!curEx) S.nbSel = 'mine';
+    const opts = '<option value="mine"' + (S.nbSel === 'mine' ? ' selected' : '') + '>My notebook</option>' +
+      '<optgroup label="Examples">' + exs.map(x => '<option value="' + x.id + '"' + (x.id === S.nbSel ? ' selected' : '') + '>' + esc(x.name) + '</option>').join('') + '</optgroup>';
+    const order = ['mine', ...exs.map(x => x.id)];
+    const idx = order.indexOf(S.nbSel);
+    const pick = id => { S.nbSel = id; save(); render(); setTimeout(() => ED && ED.run(), 0); };
+    view.innerHTML =
+      '<section class="banner"><div class="banner-l"><div class="kicker">Scratch space</div><h2>Notebook</h2>' +
+      '<p>Experiment freely with every bird in the forest. Each line is its own call; lowercase letters are wildcards. Lines starting with <span class="code"><span class="cm">#</span></span> are notes.</p></div></section>' +
+      '<div class="nb-main"></div>';
+    ED = makeEditor($('.nb-main', view), {
+      tab: { label: 'Choose a page', options: opts, prevDisabled: idx <= 0, nextDisabled: idx >= order.length - 1,
+        onChange: pick, onPrev: () => pick(order[idx - 1]), onNext: () => pick(order[idx + 1]) },
+      palette: coll.map(s => ({ sym: s })).concat(['(', ')'].map(c => ({ ins: c })), ['x', 'y', 'z', 'w'].map(v => ({ ins: v, tip: 'A wildcard' }))),
+      labels: false,
+      value: curEx ? curEx.code : S.nb,
+      placeholder: 'S K K x',
+      result: '<div class="muted idle">Press Try to see where your calls lead.</div>',
+      onInput: v => { if (S.nbSel === 'mine') { S.nb = v; save(); } },
+      onRun: ed => runNotebook(ed, coll),
+      onLink: code => share('nb=' + encodeURIComponent(code))
+    });
+  }
+
+  function runNotebook(ed, coll) {
+    const src = ed.value;
+    const lines = E.parseLines(src);
+    const max = S.settings.longTrace ? 1000 : 400;
+    let out = '', any = false, bad = false;
+    for (const ln of lines) {
+      if (!ln.term && !ln.errors.length) continue;
+      any = true;
+      const num = '<span class="nb-ln">' + (ln.line + 1) + '</span>';
+      if (ln.errors.length) { bad = true; out += '<div class="nb-row">' + num + verdict(false, ln.errors.map(e => esc(e.msg)).join(' ')) + '</div>'; continue; }
+      const r = E.normalize(ln.term, max);
+      const steps = r.steps.length;
+      const cyc = r.cycle, period = cyc && cyc.to - cyc.from;
+      out += '<div class="nb-row">' + num + '<div class="nb-res">' +
+        '<div class="nb-line"><span class="code">' + E.showHTML(ln.term, { max: 200 }) + '</span><span class="arrow">' + (cyc ? '↺' : '⇒') + '</span><span class="code">' + E.showHTML(r.final, { max: 200 }) + '</span>' +
+        '<span class="nb-meta">' + (r.nf ? steps + ' step' + (steps === 1 ? '' : 's') : cyc ? 'loops forever (every ' + (period === 1 ? 'step' : period + ' steps') + ')' : r.blowup ? 'keeps growing…' : 'still going after ' + steps + ' steps…') + '</span></div>' +
+        (cyc ? loopNote(cyc) : '') +
+        (steps ? '<details' + (cyc && steps <= 6 ? ' open' : '') + '><summary>show steps</summary>' + traceLines(ln.term, r.steps, S.settings.longTrace ? 120 : 24, cyc) + '</details>' : '') +
+        '</div></div>';
+    }
+    ed.setResult(any ? out : '<div class="muted idle">Nothing to try — write a call like <span class="code">' + E.showHTML(parseT('SKKx')) + '</span></div>');
+    sfx(bad ? 'err' : 'tick');
+  }
+
+  /* ---------------------------------------------------------- sharing */
+  function share(hash) {
+    const url = location.href.split('#')[0] + '#' + hash;
+    const done = () => toast('Link copied.');
+    if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(url).then(done, () => prompt('Copy this link:', url));
+    else prompt('Copy this link:', url);
+  }
+  /* Developer hook: a URL ending in #finale (or FTB.finale() in the console) plays the finale
+     without solving anything and without touching saved progress. */
+  let wantFinale = false;
+  window.FTB.finale = () => finale(true);
+  function readHash() {
+    const h = new URLSearchParams(location.hash.slice(1));
+    if (h.has('finale')) wantFinale = true;
+    if (h.has('nb')) { S.nb = h.get('nb'); S.nbSel = 'mine'; S.view = 'notebook'; }
+    else if (h.has('p')) {
+      const p = P(h.get('p'));
+      if (p) { S.cur = p.id; S.view = 'puzzles'; if (h.has('c')) S.drafts[p.id] = h.get('c'); }
+    }
+    if (location.hash) history.replaceState(null, '', location.pathname + location.search);
+  }
+
+  /* ---------------------------------------------------------- help */
+  function showHelp() {
+    const ex = parseT('SKKx');
+    const steps = E.normalize(ex).steps;
+    const A_ = '<span class="g f-x">A</span>';
+    openModal(
+      '<div class="help">' +
+      '<div class="help-head">' + Sprites.svg('S') + Sprites.svg('K') + Sprites.svg('M') + '</div>' +
+      '<h3 class="m-title">Welcome to the forest</h3>' +
+      '<p>In this forest, if you call out one bird’s name to another bird, it answers by calling out the name of some bird. ' +
+      'We write <span class="code">' + A_ + '<span class="v">x</span></span> for “the bird <b>A</b> answers with, on hearing of <b>x</b>.”</p>' +
+      '<p>Calls group to the left: <span class="code">' + A_ + '<span class="v">xy</span></span> means <span class="code"><span class="p">(</span>' + A_ + '<span class="v">x</span><span class="p">)</span><span class="v">y</span></span>. ' +
+      'So <span class="code">' + A_ + '<span class="v">xy</span></span> isn’t <b>A</b> hearing of two birds. <b>A</b> hears of <b>x</b>, and <b>A</b>’s answer hears of <b>y</b>; we say <b>x</b> and <b>y</b> are called to <b>A</b> <i>in turn</i>. ' +
+      'Use parentheses for anything else, as in <span class="code">' + A_ + '<span class="p">(</span><span class="v">xy</span><span class="p">)</span></span>.</p>' +
+      '<p>Lowercase letters are <i>wildcards</i>. Each stands for any bird, and the same letter means the same bird wherever it appears.</p>' +
+      '<p>Each bird follows a rule. The Kestrel, hearing of <b>x</b>, answers with a bird that answers <b>x</b> to everything: <span class="code">' + ruleHTML('K') + '</span>. The Starling: <span class="code">' + ruleHTML('S') + '</span>. ' +
+      'A rule tells you that two names belong to the same bird: by the Kestrel’s rule, <span class="code">' + E.showHTML(parseT('Kxy')) + '</span> is another name for <span class="code">' + E.showHTML(parseT('x')) + '</span>. ' +
+      'The rules are all you know about the birds.</p>' +
+      '<p><b>Your task:</b> show how to locate a bird that follows a given rule, using only the birds you have. Write only capital letters (no wildcards) and press <b>Try</b>. ' +
+      'For example, <span class="code">' + E.showHTML(parseT('SKK')) + '</span> is an Identity bird:</p>' +
+      '<div class="help-trace">' + traceLines(ex, steps, 10) + '</div>' +
+      '<p>Each puzzle may use the two starting birds, the Starling and the Kestrel, plus every bird located in an earlier puzzle. Jump to any puzzle you like with the menu at the top of the editor. ' +
+      'The rules show that two names belong to the same bird exactly when both can be worked out to a common line. ' +
+      'Different birds may answer alike, the way twins might, so birds that answer every bird alike haven’t been shown to be the same bird.</p>' +
+      '<ul class="help-list"><li>Click a bird in the palette to insert it, or type its letter (in puzzles, lowercase becomes capitals).</li>' +
+      '<li>The Notebook lets you try calls with every bird, using wildcards.</li>' +
+      '<li>Hover any letter, anywhere, to read its rule. Shift+click a palette bird for its field-guide entry.</li>' +
+      '<li>Try with ' + (MAC ? '⌘' : 'Ctrl') + '/Shift + Enter. The lightbulb shows hints, one at a time.</li></ul>' +
+      '<div class="row"><button class="btn primary" data-close data-autofocus>Close</button></div></div>', 'wide');
+  }
+
+  /* ---------------------------------------------------------- shell */
+  function setView(v) { S.view = v; save(); render(); scrollTo({ top: 0 }); }
+  function render() {
+    hideTip();
+    renderHeader();
+    const view = $('#view');
+    view.onclick = null;
+    view.className = 'view-' + S.view;
+    if (S.view === 'field-guide') renderFieldGuide(view);
+    else if (S.view === 'notebook') renderNotebook(view);
+    else renderPuzzles(view);
+  }
+
+  $('.nav').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.view) setView(b.dataset.view);
+    if (b.dataset.help != null) showHelp();
+    if (b.dataset.themeToggle != null) {
+      S.settings.theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+      save(); applyTheme(); hideTip();
+    }
+  });
+  $('#logo').innerHTML = Sprites.svg('M');
+  const fav = document.createElement('link');
+  fav.rel = 'icon';
+  fav.href = 'data:image/svg+xml,' + encodeURIComponent(Sprites.svg('B').replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" '));
+  document.head.appendChild(fav);
+
+  const playWanted = () => { if (wantFinale) { wantFinale = false; finale(true); } };
+  readHash();
+  render();
+  playWanted();
+  addEventListener('hashchange', () => { if (location.hash.length > 1) { closeModal(); readHash(); render(); playWanted(); } });
+  if (!S.intro) { S.intro = true; save(); showHelp(); }
+})();
+</script>
+</body>
+</html>
